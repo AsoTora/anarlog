@@ -61,7 +61,7 @@ This map is a starting point; execute the relevant workflow's full locally repro
 ### Generated files and data compatibility
 
 - Desktop locales live in `apps/desktop-gpui/locales/*/messages.po` and are compiled at build time by `apps/desktop-gpui/build.rs` alongside `apps/desktop-gpui/i18n_native_overlay.rs`.
-- API contract changes: run `cargo test -p api gen_openapi_json`, then `pnpm -F @anlg/api-client openapi` when the contract changes. Commit `apps/api/openapi.gen.json` and corresponding generated client changes. CI checks the OpenAPI file against HEAD; verify generation is stable before committing and the diff is clean afterward.
+- The desktop client generates Rust bindings from `crates/api-client/openapi.gen.json`. When updating that schema, run `pnpm -F @anlg/api-client openapi` to update the shared TypeScript client and commit both changes.
 - Regenerate native bindings using their owning Rust build/generator; do not hand-edit generated output. Mobile bridge generation belongs to `cargo xtask mobile-bridge`.
 - Keep shipped SQLite migration IDs/SQL append-only and maintain desktop/mobile schema parity. Follow `crates/db-app/AGENTS.md` for explicit CloudSync migration scope and table policy. Test upgrades from supported older schemas as well as fresh initialization.
 
