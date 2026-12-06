@@ -219,7 +219,7 @@ impl ProviderAdapter for HttpProvider {
                 ])
             };
         }
-        let mut builder = self.client.post(url).json(&body);
+        let mut builder = self.client.post(url);
         match protocol {
             Protocol::Anthropic => {
                 builder = builder.header("anthropic-version", "2023-06-01");
@@ -287,10 +287,6 @@ impl ProviderAdapter for HttpProvider {
         if self.connection.provider == "ollama"
             && let Ok(url) = reqwest::Url::parse(base)
         {
-            // Ollama uses the OpenAI-compatible `/v1/chat/completions` endpoint here; do not
-            // inject `"think": false` or `reasoning_effort` by default because Ollama returns
-            // HTTP 400 on non-thinking models. Thinking models rely on `LOCAL_TIMEOUT` and
-            // streaming `reasoning`/`reasoning_content` progress instead.
             builder = builder.header("Origin", url.origin().ascii_serialization());
         }
         if self.connection.provider == "anarlog" {
@@ -310,14 +306,31 @@ impl ProviderAdapter for HttpProvider {
         let subscription_provider = subscription
             .is_some()
             .then(|| self.connection.provider.clone());
+        let ollama_without_tools = self.connection.provider == "ollama" && !request.tools_allowed;
         let timeout = self.timeout;
         Box::pin(async move {
             if body.to_string().len() > MAX_TEXT {
                 return Err(failure("Provider input exceeds context limit."));
             }
+            let standard = builder.json(&body);
+            // Some Ollama versions reject this setting for models without thinking support.
+            let (initial, retry) =
+                if ollama_without_tools && let Some(builder) = standard.try_clone() {
+                    body["reasoning_effort"] = json!("none");
+                    (builder.json(&body), Some(standard))
+                } else {
+                    (standard, None)
+                };
             let response = tokio::select! {
                 _ = request.cancellation.cancelled() => return Err(ServiceError::Cancelled),
-                result = tokio::time::timeout(timeout, builder.send()) =>
+                result = tokio::time::timeout(timeout, async {
+                    let response = initial.send().await?;
+                    match retry {
+                        Some(retry) if response.status() == reqwest::StatusCode::BAD_REQUEST =>
+                            retry.send().await,
+                        _ => Ok(response),
+                    }
+                }) =>
                     result.map_err(|_| failure("Provider connection timed out."))?
                         .map_err(|_| failure("Provider connection failed."))?,
             };

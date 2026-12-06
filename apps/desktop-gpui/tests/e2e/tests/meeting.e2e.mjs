@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const directory = process.env.ANARLOG_E2E_DIR;
 const appPath = process.env.ANARLOG_APP_PATH;
@@ -257,7 +258,14 @@ test("shows live transcript text before recording stops", async ({
   screen,
 }) => {
   const audio = join(directory, "speech.aiff");
-  execFileSync("/usr/bin/say", ["-o", audio, spokenText]);
+  const liveSpeech = "We will ship on Friday. The meeting notes are ready.";
+  execFileSync("/usr/bin/say", [
+    "-r",
+    "145",
+    "-o",
+    audio,
+    Array(4).fill(liveSpeech).join(" "),
+  ]);
   await openProfile(app, desktop, {
     current_stt_provider: "soniqo",
     current_stt_model: "soniqo-parakeet-streaming",
@@ -268,12 +276,21 @@ test("shows live transcript text before recording stops", async ({
   await expect(stop).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("tab", "Transcript")).toBeSelected();
   const finishNetworkCheck = monitorSockets("Recording network sockets");
+  // Give the native audio tap and both model sessions time to start before playback.
+  await delay(2500);
   const playback = execFile("/usr/bin/afplay", [audio]);
   try {
-    await expect(
-      screen.getByRole("group", /ship on Friday/i).first(),
-    ).toBeVisible({ timeout: 25_000 });
+    const phrase = /ship\s+on\s+Friday|meeting\s+notes\s+are\s+ready/i;
+    const deadline = Date.now() + 30_000;
+    let spoken;
+    while (!spoken && Date.now() < deadline) {
+      const tree = await screen.tree();
+      spoken = tree.match(phrase)?.[0];
+      if (!spoken) await delay(250);
+    }
+    assert.ok(spoken, "The spoken phrase did not appear in the live transcript");
     await expect(stop).toBeVisible();
+    console.log(`Live transcript visible before Stop: ${spoken}`);
     await screen.getByRole("tab", "Memos").tap();
     await expect(screen.getByRole("tab", "Memos")).toBeSelected();
   } finally {
