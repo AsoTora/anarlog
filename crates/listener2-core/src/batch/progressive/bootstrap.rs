@@ -27,7 +27,11 @@ pub(super) async fn spawn_progressive_batch_task(
             spawn_openai_batch_task(args, myself).await
         }
         ProgressiveProvider::WhisperCpp => spawn_whispercpp_batch_task(args, myself).await,
-        provider => Err(format!("Batch provider {} is unavailable in this build", provider.label()).into()),
+        provider => Err(format!(
+            "Batch provider {} is unavailable in this build",
+            provider.label()
+        )
+        .into()),
     }
 }
 
