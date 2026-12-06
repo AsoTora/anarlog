@@ -39,8 +39,16 @@ fn resolve_progressive_provider(
     params: &BatchParams,
     listen_params: &owhisper_interface::ListenParams,
 ) -> crate::Result<ProgressiveProvider> {
+    if matches!(params.provider, super::BatchProvider::WhisperLocal) {
+        return Ok(ProgressiveProvider::WhisperCpp);
+    }
+    if !owhisper_client::HOSTED_PROVIDERS {
+        return Err(crate::BatchFailure::ProgressiveBatchUnsupported {
+            provider: super::batch_provider_label(params.provider.clone()),
+        }
+        .into());
+    }
     match params.provider {
-        super::BatchProvider::WhisperLocal => return Ok(ProgressiveProvider::WhisperCpp),
         super::BatchProvider::OpenAI
             if OpenAIAdapter::supports_progressive_batch_model(listen_params.model.as_deref()) =>
         {

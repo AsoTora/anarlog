@@ -20,9 +20,14 @@ pub(super) async fn spawn_progressive_batch_task(
     ActorProcessingErr,
 > {
     match args.progressive_provider {
-        ProgressiveProvider::Argmax => spawn_argmax_progressive_batch_task(args, myself).await,
-        ProgressiveProvider::OpenAI => spawn_openai_batch_task(args, myself).await,
+        ProgressiveProvider::Argmax if owhisper_client::HOSTED_PROVIDERS => {
+            spawn_argmax_progressive_batch_task(args, myself).await
+        }
+        ProgressiveProvider::OpenAI if owhisper_client::HOSTED_PROVIDERS => {
+            spawn_openai_batch_task(args, myself).await
+        }
         ProgressiveProvider::WhisperCpp => spawn_whispercpp_batch_task(args, myself).await,
+        provider => Err(format!("Batch provider {} is unavailable in this build", provider.label()).into()),
     }
 }
 

@@ -250,6 +250,35 @@ async fn run_batch_inner(
 
     let post_process = (runtime.clone(), params.clone(), listen_params.clone());
     let mut output = match params.provider {
+        BatchProvider::WhisperLocal => {
+            run_progressive_batch_session(runtime, params, listen_params).await
+        }
+        BatchProvider::Soniqo => run_soniqo_batch(runtime, params, listen_params).await,
+        BatchProvider::AppleSpeech => run_apple_speech_batch(runtime, params, listen_params).await,
+        _ if owhisper_client::HOSTED_PROVIDERS => {
+            run_hosted_batch(runtime, params, listen_params).await
+        }
+        provider => Err(crate::BatchFailure::BatchCapabilityUnsupported {
+            provider: batch_provider_label(provider),
+        }
+        .into()),
+    }?;
+
+    let (runtime, params, listen_params) = post_process;
+    suppress_cross_channel_bleed(&mut output.response);
+    apply_local_diarization(runtime.clone(), &params, &listen_params, &mut output).await;
+    if owhisper_client::HOSTED_PROVIDERS {
+        consolidate_hosted_speakers(runtime, &params, &listen_params, &mut output).await;
+    }
+    Ok(output)
+}
+
+async fn run_hosted_batch(
+    runtime: Arc<dyn BatchRuntime>,
+    params: BatchParams,
+    listen_params: owhisper_interface::ListenParams,
+) -> crate::Result<BatchRunOutput> {
+    match params.provider {
         BatchProvider::Am | BatchProvider::OpenAI => {
             let adapter_kind = resolve_batch_adapter_kind(&params, &listen_params);
             if supports_progressive_batch(adapter_kind, listen_params.model.as_deref()) {
@@ -259,28 +288,20 @@ async fn run_batch_inner(
                     .await
             }
         }
-        BatchProvider::WhisperLocal => {
-            run_progressive_batch_session(runtime, params, listen_params).await
-        }
-        BatchProvider::Soniqo => run_soniqo_batch(runtime, params, listen_params).await,
-        BatchProvider::AppleSpeech => run_apple_speech_batch(runtime, params, listen_params).await,
         BatchProvider::DashScope => Err(crate::BatchFailure::BatchCapabilityUnsupported {
             provider: batch_provider_label(BatchProvider::DashScope),
         }
         .into()),
         ref provider => {
-            let adapter_kind = provider
-                .to_adapter_kind()
-                .expect("all non-special BatchProvider variants have an AdapterKind mapping");
+            let Some(adapter_kind) = provider.to_adapter_kind() else {
+                return Err(crate::BatchFailure::BatchCapabilityUnsupported {
+                    provider: batch_provider_label(provider.clone()),
+                }
+                .into());
+            };
             run_direct_batch_for_adapter_kind(runtime, adapter_kind, params, listen_params).await
         }
-    }?;
-
-    let (runtime, params, listen_params) = post_process;
-    suppress_cross_channel_bleed(&mut output.response);
-    apply_local_diarization(runtime.clone(), &params, &listen_params, &mut output).await;
-    consolidate_hosted_speakers(runtime, &params, &listen_params, &mut output).await;
-    Ok(output)
+    }
 }
 
 fn resolve_batch_adapter_kind(

@@ -133,7 +133,9 @@ impl ProviderAdapter for HttpProvider {
         request: Request,
     ) -> BoxFuture<'static, Result<BoxStream<'static, Result<ProviderEvent>>>> {
         let protocol = self.protocol;
-        let subscription = super::subscription::parse(&self.connection.api_key);
+        let subscription = crate::local_only::HOSTED_PROVIDERS
+            .then(|| super::subscription::parse(&self.connection.api_key))
+            .flatten();
         let base = if self.connection.provider == "chatgpt" && subscription.is_some() {
             super::subscription::chatgpt_codex_url(
                 self.connection.base_url.trim().trim_end_matches('/'),

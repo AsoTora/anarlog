@@ -1,6 +1,7 @@
 use reqwest::Url;
 
 pub(crate) const ENABLED: bool = !cfg!(test);
+pub(crate) const HOSTED_PROVIDERS: bool = cfg!(any(test, feature = "hosted-providers"));
 pub(crate) const STT_PROVIDER: &str = "soniqo";
 pub(crate) const LIVE_MODEL: &str = "soniqo-parakeet-streaming";
 pub(crate) const BATCH_MODEL: &str = "soniqo-parakeet-batch";

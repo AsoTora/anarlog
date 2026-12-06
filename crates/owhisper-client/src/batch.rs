@@ -133,6 +133,12 @@ impl<A: BatchSttAdapter> BatchClient<A> {
         &self,
         file_path: P,
     ) -> Result<BatchResponse, Error> {
+        if !crate::HOSTED_PROVIDERS {
+            return Err(Error::provider_configuration(
+                "hosted",
+                "Hosted batch transcription is unavailable in this build",
+            ));
+        }
         A::default()
             .transcribe_file(
                 &self.client,

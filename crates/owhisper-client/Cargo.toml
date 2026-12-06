@@ -5,6 +5,8 @@ edition = "2024"
 
 [features]
 default = []
+on-device-only = []
+hosted-providers = []
 local = ["anlg-audio-utils", "anlg-transcribe-soniqo", "anlg-transcribe-speechanalyzer", "hound"]
 
 [dependencies]

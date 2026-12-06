@@ -1910,7 +1910,7 @@ impl ProviderView {
     }
 
     fn start_subscription_connect(&mut self, provider_id: &'static str, cx: &mut Context<Self>) {
-        if self.has_pending_subscription_save() {
+        if !crate::local_only::HOSTED_PROVIDERS || self.has_pending_subscription_save() {
             return;
         }
         let Some(info) = subscription_info(provider_id) else {

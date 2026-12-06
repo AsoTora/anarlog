@@ -48,6 +48,10 @@ jobs:
             echo 'Unexpected hosted MCP endpoint in the desktop binary.' >&2
             exit 1
           fi
+          if strings -a target/release/desktop-gpui | grep -ioE 'api\.(deepgram\.com|assemblyai\.com|openai\.com|anthropic\.com|groq\.com)|auth\.openai\.com|openrouter\.ai'; then
+            echo 'Unexpected hosted provider endpoint in the default desktop binary.' >&2
+            exit 1
+          fi
           python3 packaging/bundle_local_mac.py --binary target/release/desktop-gpui \
             --version "$APP_VERSION" --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/anarlog-package"
           "$RUNNER_TEMP/anarlog-package/Anarlog.app/Contents/MacOS/anarlog" --help

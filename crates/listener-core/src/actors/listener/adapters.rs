@@ -144,6 +144,10 @@ pub(super) async fn spawn_rx_task(
         return Ok((result.0, result.1, result.2, "apple-speech".to_string()));
     }
 
+    if !owhisper_client::HOSTED_PROVIDERS {
+        return Err(actor_error("Choose an on-device live transcription model."));
+    }
+
     let adapter_kind =
         AdapterKind::from_url_and_languages(&args.base_url, &args.languages, Some(&args.model));
     let is_dual = matches!(args.mode, crate::actors::ChannelMode::MicAndSpeaker);

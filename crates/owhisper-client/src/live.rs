@@ -146,6 +146,12 @@ impl<A: RealtimeSttAdapter> ListenClientBuilder<A> {
     }
 
     pub async fn build_with_channels(self, channels: u8) -> Result<ListenClient<A>, crate::Error> {
+        if !crate::HOSTED_PROVIDERS {
+            return Err(crate::Error::provider_configuration(
+                "hosted",
+                "Hosted live transcription is unavailable in this build",
+            ));
+        }
         let adapter = A::default();
         let params = self.normalized_params();
         let request = self.build_request(&adapter, &params, channels).await?;
@@ -164,6 +170,12 @@ impl<A: RealtimeSttAdapter> ListenClientBuilder<A> {
     }
 
     pub async fn build_dual(self) -> Result<ListenClientDual<A>, crate::Error> {
+        if !crate::HOSTED_PROVIDERS {
+            return Err(crate::Error::provider_configuration(
+                "hosted",
+                "Hosted live transcription is unavailable in this build",
+            ));
+        }
         let adapter = A::default();
         let channels = if adapter.supports_native_multichannel() {
             2

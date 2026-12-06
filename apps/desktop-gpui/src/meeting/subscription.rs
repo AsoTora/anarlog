@@ -116,6 +116,7 @@ pub enum DevicePollOutcome {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(not(any(test, feature = "hosted-providers")), derive(Default))]
 pub struct OAuthEndpoints {
     pub claude_token_url: String,
     pub chatgpt_token_url: String,
@@ -127,6 +128,7 @@ pub struct OAuthEndpoints {
     pub strict_verification_hosts: bool,
 }
 
+#[cfg(any(test, feature = "hosted-providers"))]
 impl Default for OAuthEndpoints {
     fn default() -> Self {
         Self {
@@ -143,11 +145,12 @@ impl Default for OAuthEndpoints {
 }
 
 pub fn is_oauth_provider(provider: &str) -> bool {
-    matches!(provider, "claude" | "chatgpt" | "grok" | "github_copilot")
+    crate::local_only::HOSTED_PROVIDERS
+        && matches!(provider, "claude" | "chatgpt" | "grok" | "github_copilot")
 }
 
 pub fn is_subscription_provider(provider: &str) -> bool {
-    is_oauth_provider(provider) || provider == "kimi_code"
+    crate::local_only::HOSTED_PROVIDERS && (is_oauth_provider(provider) || provider == "kimi_code")
 }
 
 pub fn provider_display_name(provider: &str) -> &'static str {
@@ -360,6 +363,9 @@ pub fn looks_like_authorization_input(input: &str) -> bool {
 }
 
 pub fn parse_chatgpt_account_id(jwt: &str) -> Option<String> {
+    if !crate::local_only::HOSTED_PROVIDERS {
+        return None;
+    }
     let payload = decode_jwt_payload(jwt)?;
     if let Some(nested) = payload
         .get("https://api.openai.com/auth")
@@ -387,6 +393,9 @@ pub fn parse_chatgpt_account_id(jwt: &str) -> Option<String> {
 }
 
 pub fn parse_chatgpt_residency(jwt: &str) -> Option<String> {
+    if !crate::local_only::HOSTED_PROVIDERS {
+        return None;
+    }
     let payload = decode_jwt_payload(jwt)?;
     let residency = payload
         .get("https://api.openai.com/auth")
@@ -409,6 +418,9 @@ fn decode_jwt_payload(jwt: &str) -> Option<Value> {
 }
 
 pub fn chatgpt_codex_url(url: &str) -> String {
+    if !crate::local_only::HOSTED_PROVIDERS {
+        return url.to_owned();
+    }
     let Ok(parsed) = reqwest::Url::parse(url) else {
         return url.to_owned();
     };

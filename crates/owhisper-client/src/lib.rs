@@ -46,6 +46,11 @@ pub use live::{
     ListenClientDualInput, ListenClientInput,
 };
 
+/// A desktop artifact opts into on-device clients. Other library consumers keep their existing
+/// hosted adapters unless they opt into the same restriction.
+pub const HOSTED_PROVIDERS: bool =
+    cfg!(any(not(feature = "on-device-only"), feature = "hosted-providers"));
+
 pub(crate) fn log_provider_failure(
     provider: &'static str,
     error_type: &str,

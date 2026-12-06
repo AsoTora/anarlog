@@ -102,6 +102,9 @@ pub fn resolve_transcription_mode(
     if anlg_transcribe_speechanalyzer::is_local_base_url(base_url) {
         return TranscriptionMode::Batch;
     }
+    if !owhisper_client::HOSTED_PROVIDERS {
+        return TranscriptionMode::Batch;
+    }
 
     let adapter_kind = AdapterKind::from_url_and_languages(base_url, languages, Some(model));
 

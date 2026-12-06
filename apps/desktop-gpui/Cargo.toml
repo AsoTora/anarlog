@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+hosted-providers = ["owhisper-client/hosted-providers"]
+
 # Upstream GPUI needs a newer toolchain than the repository workspace, so the native app
 # keeps its own workspace and lockfile. Shared crates are path dependencies.
 [workspace]
@@ -169,7 +172,7 @@ keyring = { workspace = true }
 markup5ever_rcdom = "=0.38.0"
 mime_guess = "=2.0.5"
 open = "=5.3.3"
-owhisper-client = { workspace = true }
+owhisper-client = { workspace = true, features = ["on-device-only"] }
 owhisper-interface = { workspace = true }
 ractor = { workspace = true }
 # The zoom adapter forwards GPUI windows' native handles.
@@ -204,6 +207,7 @@ harness = false
 flate2 = "=1.1.9"
 
 [dev-dependencies]
+owhisper-client = { workspace = true, features = ["hosted-providers"] }
 anlg-audio-mock = { workspace = true }
 gpui = { git = "https://github.com/zed-industries/zed", rev = "053d91cb14b5fd138f221ec02bd76efb15e7b2af", features = ["test-support"] }
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "053d91cb14b5fd138f221ec02bd76efb15e7b2af", features = ["font-kit", "test-support"] }
