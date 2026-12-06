@@ -23,15 +23,19 @@ def main():
     contents = app / "Contents"
     executable = contents / "MacOS" / config["mainBinaryName"]
     executable.parent.mkdir(parents=True, exist_ok=False)
-    shutil.copy2(args.binary, executable)
+    shutil.copy(args.binary, executable)
     resources = contents / "Resources"
     resources.mkdir()
-    shutil.copy2(PACKAGING / "resources/stable/AppIcon.icns", resources / "AppIcon.icns")
-    shutil.copytree(PACKAGING / "resources/notification-icons", resources / "notification-icons")
+    shutil.copy(PACKAGING / "resources/stable/AppIcon.icns", resources / "AppIcon.icns")
+    shutil.copytree(
+        PACKAGING / "resources/notification-icons",
+        resources / "notification-icons",
+        copy_function=shutil.copy,
+    )
     metal_bundle = resources / "mlx-swift_Cmlx.bundle"
     metal_bundle.mkdir()
-    shutil.copy2(args.binary.with_name("mlx.metallib"), metal_bundle / "default.metallib")
-    shutil.copy2(PACKAGING.parents[2] / "LICENSE", resources / "LICENSE.txt")
+    shutil.copy(args.binary.with_name("mlx.metallib"), metal_bundle / "default.metallib")
+    shutil.copy(PACKAGING.parents[2] / "LICENSE", resources / "LICENSE.txt")
 
     info = build_macos_info_plist(config, args.version)
     for key in (
@@ -47,9 +51,16 @@ def main():
     (contents / "PkgInfo").write_bytes(b"APPL????")
     entitlements = args.out / "LocalEntitlements.plist"
     entitlements.write_bytes(plistlib.dumps({"com.apple.security.device.audio-input": True}))
-    subprocess.run(["codesign", "--force", "--sign", "-", "--entitlements", str(entitlements), str(app)], check=True)
+    subprocess.run(
+        ["codesign", "--force", "--sign", "-", "--entitlements", str(entitlements), str(app)],
+        check=True,
+    )
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", str(app), str(args.out / "Anarlog-macOS-arm64.zip")], check=True)
+    subprocess.run(
+        ["ditto", "-c", "-k", "--norsrc", "--noextattr", "--keepParent", str(app),
+         str(args.out / "Anarlog-macOS-arm64.zip")],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

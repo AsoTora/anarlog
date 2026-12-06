@@ -51,6 +51,7 @@ jobs:
       - name: Verify the local connection and export rules
         working-directory: apps/desktop-gpui
         run: |
+          export APP_VERSION="$(jq -er .version ../../release-version.json)"
           cargo test --locked --release --lib -j 4 local_only::tests
           cargo test --locked --release --lib -j 4 live_transcript_is_selected_by_default_and_explicit_tab_choices_are_preserved
           cargo test --locked --release --lib -j 4 export_writes_the_chosen_parts_into_the_export_folder_and_remembers_them

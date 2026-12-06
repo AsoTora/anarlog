@@ -214,6 +214,9 @@ const LOCAL_PROVIDERS: [&str; 3] = ["soniqo", "apple_speech", "local_file"];
 /// Whether the system has a network route, like the webview's `navigator.onLine`. A UDP
 /// `connect` only consults the routing table; nothing is sent.
 pub fn online() -> bool {
+    if crate::local_only::ENABLED {
+        return true;
+    }
     std::net::UdpSocket::bind("0.0.0.0:0")
         .and_then(|socket| socket.connect("1.1.1.1:53"))
         .is_ok()

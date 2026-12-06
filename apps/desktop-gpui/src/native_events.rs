@@ -458,7 +458,10 @@ impl NativeEvents {
         let locale = crate::i18n::current_locale(cx);
         let initial_update = UpdateMenu::default();
         let initial_menus = MenuState {
-            update: (initial_update.label_for(locale).into(), true),
+            update: (
+                initial_update.label_for(locale).into(),
+                initial_update.enabled(),
+            ),
             fullscreen: false,
             locale,
         };

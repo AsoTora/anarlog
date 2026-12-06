@@ -341,12 +341,13 @@ impl NativeServices {
                                 let soniqo_available =
                                     anlg_local_model::SoniqoModel::ParakeetStreaming
                                         .is_available_on_current_platform();
-                                let apple_speech_available = tokio::task::spawn_blocking(|| {
-                                    anlg_transcribe_speechanalyzer::AppleSpeechModel::Default
-                                        .is_available_on_current_platform()
-                                })
-                                .await
-                                .unwrap_or(false);
+                                let apple_speech_available = !crate::local_only::ENABLED
+                                    && tokio::task::spawn_blocking(|| {
+                                        anlg_transcribe_speechanalyzer::AppleSpeechModel::Default
+                                            .is_available_on_current_platform()
+                                    })
+                                    .await
+                                    .unwrap_or(false);
                                 let mut installed_stt_models = std::collections::BTreeSet::new();
                                 for model in ModelService::registry() {
                                     if matches!(
