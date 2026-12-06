@@ -1,0 +1,43 @@
+name: Build fork for desktop testing
+
+on:
+  push:
+    branches: [verify/meeting-desktop-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 100
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_DEV_INCREMENTAL: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: ./.github/actions/install_desktop_deps
+        with:
+          target: macos
+      - name: Build native desktop app
+        working-directory: apps/desktop-gpui
+        run: |
+          rustup show
+          cargo fmt --check
+          cargo build --locked --bin desktop-gpui
+          tar -czf "$RUNNER_TEMP/anarlog-macos-arm64.tar.gz" -C target/debug desktop-gpui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: anarlog-macos-arm64
+          path: ${{ runner.temp }}/anarlog-macos-arm64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Check transcript selection and exports
+        working-directory: apps/desktop-gpui
+        run: |
+          cargo test --locked --lib live_transcript_is_selected_by_default_and_explicit_tab_choices_are_preserved
+          cargo test --locked --lib export_writes_the_chosen_parts_into_the_export_folder_and_remembers_them
