@@ -106,8 +106,7 @@ impl ModelService {
         matches!(
             model,
             LocalModel::Soniqo(_) | LocalModel::AppleSpeech(_) | LocalModel::Whisper(_)
-        )
-            && (self.capture_active)()
+        ) && (self.capture_active)()
     }
 
     pub fn registry() -> Vec<LocalModel> {
@@ -174,9 +173,7 @@ impl ModelService {
 
     fn ensure_available(&self, model: &LocalModel) -> Result<()> {
         match self.unavailable(model) {
-            Some(UNAVAILABLE_ON_PLATFORM) => Err(failure(
-                "This model requires Apple Silicon.",
-            )),
+            Some(UNAVAILABLE_ON_PLATFORM) => Err(failure("This model requires Apple Silicon.")),
             Some(_) => Err(failure(format!(
                 "{} is not available in this build of Anarlog; choose another model or provider",
                 model.display_name()
@@ -240,7 +237,12 @@ impl ModelService {
                 .map_err(failure)?,
         };
         let whisper_running = matches!(model, LocalModel::Whisper(_))
-            && self.whisper.lock().await.as_ref().is_some_and(|server| !server.task.is_finished());
+            && self
+                .whisper
+                .lock()
+                .await
+                .as_ref()
+                .is_some_and(|server| !server.task.is_finished());
         let mut running = self.running.lock().await;
         let running = &mut running[model_slot(&model)];
         if let Some(current) = running.as_mut()
@@ -523,7 +525,11 @@ impl ModelService {
         stop_running(&mut self.running.lock().await[model_slot(model)]).await
     }
 
-    async fn start_whisper(&self, model: &LocalModel, cancel: &CancellationToken) -> Result<String> {
+    async fn start_whisper(
+        &self,
+        model: &LocalModel,
+        cancel: &CancellationToken,
+    ) -> Result<String> {
         if model.cli_name() != crate::local_only::WHISPER_MODEL {
             return Err(failure("Choose Whisper Base in Manage local models."));
         }
@@ -537,8 +543,12 @@ impl ModelService {
         let router = anlg_transcribe_whisper_local::TranscribeService::builder()
             .model_path(model.install_path(&self.runtime.directory))
             .build()
-            .into_router(|message| async move { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, message) });
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.map_err(failure)?;
+            .into_router(|message| async move {
+                (axum::http::StatusCode::INTERNAL_SERVER_ERROR, message)
+            });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(failure)?;
         let address = listener.local_addr().map_err(failure)?;
         let task = tokio::spawn(async move {
             if let Err(error) = axum::serve(listener, router).await {
@@ -546,7 +556,10 @@ impl ModelService {
             }
         });
         let url = format!("http://{address}/v1");
-        *current = Some(WhisperServer { url: url.clone(), task });
+        *current = Some(WhisperServer {
+            url: url.clone(),
+            task,
+        });
         Ok(url)
     }
 }

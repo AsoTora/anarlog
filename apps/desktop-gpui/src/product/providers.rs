@@ -350,7 +350,9 @@ impl Snapshot {
     fn choice(&self, key: &str) -> String {
         if crate::local_only::ENABLED {
             let (stt_provider, stt_model) = crate::local_only::stt_selection(
-                self.parsed.get("current_stt_provider").and_then(Value::as_str),
+                self.parsed
+                    .get("current_stt_provider")
+                    .and_then(Value::as_str),
             );
             match key {
                 "current_stt_provider" => return stt_provider.into(),
@@ -588,7 +590,10 @@ fn folded(kind: ProviderKind, id: &str) -> bool {
 
 fn is_local_stt_provider(kind: ProviderKind, provider: &str) -> bool {
     kind == ProviderKind::Stt
-        && matches!(provider, "soniqo" | "apple_speech" | crate::local_only::WHISPER_PROVIDER)
+        && matches!(
+            provider,
+            "soniqo" | "apple_speech" | crate::local_only::WHISPER_PROVIDER
+        )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1265,11 +1270,13 @@ impl ProviderView {
             };
         }
         match (kind, provider.id) {
-            (ProviderKind::Stt, "soniqo" | crate::local_only::WHISPER_PROVIDER) => match &self.on_device {
-                Some(status) if status.soniqo_available => None,
-                Some(_) => Some("Requires Apple Silicon.".into()),
-                None => Some("Checking on-device availability…".into()),
-            },
+            (ProviderKind::Stt, "soniqo" | crate::local_only::WHISPER_PROVIDER) => {
+                match &self.on_device {
+                    Some(status) if status.soniqo_available => None,
+                    Some(_) => Some("Requires Apple Silicon.".into()),
+                    None => Some("Checking on-device availability…".into()),
+                }
+            }
             (ProviderKind::Stt, "apple_speech") => match &self.on_device {
                 Some(status) if status.apple_speech_available => None,
                 Some(_) => Some("Requires macOS 26 or later.".into()),

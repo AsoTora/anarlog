@@ -375,7 +375,7 @@ fn registry(inputs: &Inputs) -> Vec<Notice> {
             )
         });
     }
-    if signed_out && has_llm && has_stt && !pro_stt && !pro_llm {
+    if !crate::local_only::ENABLED && signed_out && has_llm && has_stt && !pro_stt && !pro_llm {
         let message = crate::i18n::t_resolved_for(locale, "Pro features available");
         notices.push(Notice {
             dismissal: "auth-promotion".into(),

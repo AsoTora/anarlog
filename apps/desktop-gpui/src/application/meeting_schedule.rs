@@ -1086,7 +1086,8 @@ impl ApplicationView {
             self.capture_screens(session.clone(), apps.clone(), cx),
         ];
         self.schedule.capture = Some((session.clone(), tasks));
-        if !crate::local_only::ENABLED && self.schedule.flag("consent_auto_send_chat", false)
+        if !crate::local_only::ENABLED
+            && self.schedule.flag("consent_auto_send_chat", false)
             && !self.schedule.disclosed.contains(&session)
         {
             self.schedule.disclosure = Some(self.post_disclosure(session, apps, cx));

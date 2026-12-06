@@ -49,7 +49,10 @@ mod tests {
     fn keeps_only_the_local_provider_choices() {
         assert_eq!(stt_selection(None), (STT_PROVIDER, LIVE_MODEL));
         assert_eq!(stt_selection(Some("deepgram")), (STT_PROVIDER, LIVE_MODEL));
-        assert_eq!(stt_selection(Some(WHISPER_PROVIDER)), (WHISPER_PROVIDER, WHISPER_MODEL));
+        assert_eq!(
+            stt_selection(Some(WHISPER_PROVIDER)),
+            (WHISPER_PROVIDER, WHISPER_MODEL)
+        );
         for provider in ["ollama", "lmstudio", LLAMA_SERVER_PROVIDER] {
             assert!(llm_provider(provider));
         }

@@ -1631,6 +1631,8 @@ impl Render for OnboardingView {
                     .pb_16()
                     .children(sections.into_iter().flatten()),
             )
-            .when(!crate::local_only::ENABLED, |view| { view.child(self.usage_sharing(&colors, cx)) })
+            .when(!crate::local_only::ENABLED, |view| {
+                view.child(self.usage_sharing(&colors, cx))
+            })
     }
 }

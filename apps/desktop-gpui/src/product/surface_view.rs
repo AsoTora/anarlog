@@ -39,7 +39,9 @@ impl SurfaceView {
         scope: Scope,
         cx: &mut Context<Self>,
     ) -> Self {
-        let account_cloud = (!crate::local_only::ENABLED).then(|| calls::installed(cx)).flatten();
+        let account_cloud = (!crate::local_only::ENABLED)
+            .then(|| calls::installed(cx))
+            .flatten();
         let (mounted, subscriptions) = if !crate::local_only::ENABLED
             && surface == Surface::Teams
             && let Some(calls) = account_cloud.clone()
@@ -53,14 +55,16 @@ impl SurfaceView {
             && let Some(calls) = account_cloud
         {
             (Mounted::Sync(cx.new(|cx| SyncView::new(calls, cx))), vec![])
-        } else if !crate::local_only::ENABLED && matches!(
-            surface,
-            Surface::Account
-                | Surface::Billing
-                | Surface::Teams
-                | Surface::CloudSync
-                | Surface::Sharing
-        ) && let Some(cloud) = cloud
+        } else if !crate::local_only::ENABLED
+            && matches!(
+                surface,
+                Surface::Account
+                    | Surface::Billing
+                    | Surface::Teams
+                    | Surface::CloudSync
+                    | Surface::Sharing
+            )
+            && let Some(cloud) = cloud
         {
             let view = cx.new(|cx| CloudView::new(cloud, surface, scope, cx));
             let subscriptions = vec![

@@ -1,6 +1,6 @@
 # Anarlog
 
-This fork of [Anarlog](https://github.com/fastrepl/anarlog) records meetings and displays a live transcript on Apple Silicon Macs. Soniqo Parakeet Streaming transcribes on the Mac. Ollama or LM Studio generates summaries through a loopback connection.
+This fork of [Anarlog](https://github.com/fastrepl/anarlog) records meetings and displays a live transcript on Apple Silicon Macs. Soniqo Parakeet Streaming transcribes on the Mac, and Whisper Base can transcribe after recording. Download the transcription model you choose in **Manage local models**. Ollama, LM Studio, and llama-server generate summaries through a loopback connection.
 
 Notes and transcripts use the existing Anarlog SQLite library. The export menu writes Markdown to a folder you choose, including a Proton Drive sync folder.
 

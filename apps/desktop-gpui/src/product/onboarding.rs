@@ -193,7 +193,11 @@ pub enum Step {
 pub fn steps(macos: bool) -> &'static [Step] {
     if crate::local_only::ENABLED {
         const LOCAL_STEPS: &[Step] = &[Step::Permissions, Step::Final];
-        return if macos { LOCAL_STEPS } else { &LOCAL_STEPS[1..] };
+        return if macos {
+            LOCAL_STEPS
+        } else {
+            &LOCAL_STEPS[1..]
+        };
     }
     const MACOS: &[Step] = &[
         Step::Permissions,

@@ -24,8 +24,16 @@ impl ProviderInfo {
 
 #[cfg(not(test))]
 pub const STT: &[ProviderInfo] = &[
-    on_device_stt(crate::local_only::STT_PROVIDER, "Soniqo Parakeet", "On device"),
-    on_device_stt(crate::local_only::WHISPER_PROVIDER, "Whisper", "After recording"),
+    on_device_stt(
+        crate::local_only::STT_PROVIDER,
+        "Soniqo Parakeet",
+        "On device",
+    ),
+    on_device_stt(
+        crate::local_only::WHISPER_PROVIDER,
+        "Whisper",
+        "After recording",
+    ),
 ];
 
 #[cfg(not(test))]
@@ -46,7 +54,11 @@ const fn on_device_stt(id: &'static str, name: &'static str, badge: &'static str
 pub const LLM: &[ProviderInfo] = &[
     local_llm("ollama", "Ollama", "http://127.0.0.1:11434/v1"),
     local_llm("lmstudio", "LM Studio", "http://127.0.0.1:1234/v1"),
-    local_llm(crate::local_only::LLAMA_SERVER_PROVIDER, "llama-server", "http://127.0.0.1:8080/v1"),
+    local_llm(
+        crate::local_only::LLAMA_SERVER_PROVIDER,
+        "llama-server",
+        "http://127.0.0.1:8080/v1",
+    ),
 ];
 
 #[cfg(not(test))]

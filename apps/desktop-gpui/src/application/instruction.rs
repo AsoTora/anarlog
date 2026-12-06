@@ -560,6 +560,9 @@ fn integration(id: &str, colors: &Theme) -> Option<(&'static str, AnyElement)> {
 
 impl Render for Instruction {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if crate::local_only::ENABLED {
+            return div().id("instruction");
+        }
         let colors = theme(window);
         let Some((handoff, url)) = self.card.clone() else {
             return div().id("instruction");
