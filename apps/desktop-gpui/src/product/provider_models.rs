@@ -177,8 +177,7 @@ pub async fn fetch_models(
     if provider == "ollama" {
         return fetch_ollama_models_within(REQUEST_TIMEOUT, base, &[]).await;
     }
-    let Some(compat_url) = crate::meeting::provider::openai_compat_endpoint(base, "models")
-    else {
+    let Some(compat_url) = crate::meeting::provider::openai_compat_endpoint(base, "models") else {
         return Vec::new();
     };
     let compat = get_json(&compat_url, &[]).await;

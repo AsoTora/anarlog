@@ -1,6 +1,6 @@
+use owhisper_client::WhisperCppAdapter;
 #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 use owhisper_client::{ArgmaxAdapter, OpenAIAdapter};
-use owhisper_client::WhisperCppAdapter;
 use ractor::{ActorProcessingErr, ActorRef};
 use tracing::Instrument;
 
@@ -25,13 +25,9 @@ pub(super) async fn spawn_progressive_batch_task(
 > {
     match args.progressive_provider {
         #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
-        ProgressiveProvider::Argmax => {
-            spawn_argmax_progressive_batch_task(args, myself).await
-        }
+        ProgressiveProvider::Argmax => spawn_argmax_progressive_batch_task(args, myself).await,
         #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
-        ProgressiveProvider::OpenAI => {
-            spawn_openai_batch_task(args, myself).await
-        }
+        ProgressiveProvider::OpenAI => spawn_openai_batch_task(args, myself).await,
         ProgressiveProvider::WhisperCpp => spawn_whispercpp_batch_task(args, myself).await,
     }
 }

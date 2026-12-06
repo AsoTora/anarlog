@@ -19,7 +19,9 @@ use owhisper_interface::{ControlMessage, MixedMessage};
 use super::stream::process_stream;
 use super::{ChannelSender, ListenerArgs, ListenerMsg, actor_error};
 #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
-use super::{DEVICE_FINGERPRINT_HEADER, actor_error_with_degraded, actor_error_with_degraded_retry};
+use super::{
+    DEVICE_FINGERPRINT_HEADER, actor_error_with_degraded, actor_error_with_degraded_retry,
+};
 
 #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 use crate::DegradedError;
