@@ -1608,11 +1608,7 @@ impl NoteView {
     /// The summary document behind the active tab; `None` inside for the not-yet-created one.
     fn active_summary_document(&self) -> Option<NoteTabTarget> {
         let tabs = self.tabs();
-        match super::current_tab(
-            self.view.as_ref(),
-            self.mode == crate::meeting::live::SessionMode::Active,
-            &tabs,
-        ) {
+        match self.selected_tab(&tabs) {
             super::NoteTab::Summary(id) => Some(NoteTabTarget(
                 self.details
                     .summaries

@@ -835,7 +835,7 @@ impl Render for ExportModal {
                             .aria_description(directory.clone())
                             .a11y_language(location.locale)
                             .child(section(location.text))
-                            .child(controls::description(directory, colors).truncate()),
+                            .child(controls::description(directory, &colors).truncate()),
                     )
                     .child(crate::i18n::locale_scope(
                         "export-choose-directory-locale",
@@ -844,7 +844,7 @@ impl Render for ExportModal {
                             "export-choose-directory",
                             choose.text,
                             self.is_ready() && self.directory_is_configurable(),
-                            colors,
+                            &colors,
                             Some(Box::new(
                                 cx.listener(|this, _, _, cx| this.choose_directory(cx)),
                             )),
