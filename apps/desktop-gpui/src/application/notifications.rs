@@ -331,7 +331,7 @@ fn registry(inputs: &Inputs) -> Vec<Notice> {
     {
         notices.push(update);
     }
-    if signed_out {
+    if signed_out && !crate::local_only::ENABLED {
         let message = crate::i18n::t_resolved_for(locale, "Sign in to get the most out of Anarlog");
         notices.push(Notice {
             dismissal: "auth-promotion".into(),

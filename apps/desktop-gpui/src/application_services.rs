@@ -211,8 +211,16 @@ impl NativeServices {
         effects: Arc<Effects>,
         host: Arc<NativeHost>,
     ) -> Result<Self> {
-        let api = std::env::var("VITE_API_URL").unwrap_or_else(|_| "https://api.anarlog.so".into());
-        let cloud_config = config(&runtime, &storage, &api).await;
+        let api = if crate::local_only::ENABLED {
+            "http://127.0.0.1:0".to_owned()
+        } else {
+            std::env::var("VITE_API_URL").unwrap_or_else(|_| "https://api.anarlog.so".into())
+        };
+        let cloud_config = if crate::local_only::ENABLED {
+            Err(failure("This build uses local services."))
+        } else {
+            config(&runtime, &storage, &api).await
+        };
         let provider_fingerprint = cloud_config
             .as_ref()
             .map(|config| config.device_fingerprint.clone())

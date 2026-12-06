@@ -168,6 +168,9 @@ impl WorkspaceView {
         session: SessionId,
         cx: &mut Context<Self>,
     ) {
+        if crate::local_only::ENABLED {
+            return;
+        }
         let runtime = self.runtime.clone();
         crate::product::local::webhooks::dispatch(&runtime, trigger, session.clone());
         let client = self.automation_client.clone();

@@ -324,6 +324,31 @@ pub fn decode(rows: &[Value]) -> Result<Snapshot> {
             },
         );
     }
+    if crate::local_only::ENABLED {
+        let local_provider = snapshot["current_llm_provider"]
+            .value
+            .as_str()
+            .is_some_and(crate::local_only::llm_provider);
+        for (key, value) in [
+            (
+                "current_stt_provider",
+                json!(crate::local_only::STT_PROVIDER),
+            ),
+            ("current_stt_model", json!(crate::local_only::LIVE_MODEL)),
+        ] {
+            snapshot.get_mut(key).expect("defined setting").value = value;
+        }
+        if !local_provider {
+            snapshot
+                .get_mut("current_llm_provider")
+                .expect("defined setting")
+                .value = json!("");
+            snapshot
+                .get_mut("current_llm_model")
+                .expect("defined setting")
+                .value = json!("");
+        }
+    }
     Ok(snapshot)
 }
 

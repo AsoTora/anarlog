@@ -579,6 +579,7 @@ fn http_client() -> Option<&'static reqwest::Client> {
     CLIENT
         .get_or_init(|| {
             reqwest::Client::builder()
+                .no_proxy()
                 .user_agent(ANARLOG_USER_AGENT)
                 .timeout(REQUEST_TIMEOUT)
                 .redirect(reqwest::redirect::Policy::none())
@@ -589,6 +590,9 @@ fn http_client() -> Option<&'static reqwest::Client> {
 }
 
 fn validate_url(raw: &str, has_credentials: bool) -> Option<reqwest::Url> {
+    if crate::local_only::ENABLED {
+        return crate::local_only::loopback_url(raw);
+    }
     let url = reqwest::Url::parse(raw).ok()?;
     if !url.username().is_empty() || url.password().is_some() {
         return None;

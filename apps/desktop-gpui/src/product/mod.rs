@@ -395,6 +395,9 @@ impl ProductPane {
     }
 
     fn select_page(&mut self, page: navigation::Page, cx: &mut Context<Self>) {
+        if !navigation::visible(page) {
+            return;
+        }
         if self
             .providers
             .as_ref()
@@ -584,6 +587,7 @@ impl ProductPane {
         for page in navigation::PAGES
             .iter()
             .copied()
+            .filter(|page| navigation::visible(*page))
             .filter(|page| navigation::matches(*page, &query, locale))
         {
             match groups.last_mut() {

@@ -95,6 +95,15 @@ impl ModelService {
     }
 
     pub fn registry() -> Vec<LocalModel> {
+        if crate::local_only::ENABLED {
+            return [
+                crate::local_only::LIVE_MODEL,
+                crate::local_only::BATCH_MODEL,
+            ]
+            .into_iter()
+            .filter_map(|id| Self::resolve(id).ok())
+            .collect();
+        }
         anlg_local_stt_core::SUPPORTED_MODELS
             .iter()
             .cloned()
@@ -241,6 +250,9 @@ impl ModelService {
     }
 
     pub async fn download(&self, model: LocalModel) -> Result<()> {
+        if crate::local_only::ENABLED && !Self::registry().contains(&model) {
+            return Err(failure("This build only downloads Soniqo models."));
+        }
         self.ensure_available(&model)?;
         match model {
             LocalModel::Soniqo(native) => tokio::task::spawn_blocking(move || {

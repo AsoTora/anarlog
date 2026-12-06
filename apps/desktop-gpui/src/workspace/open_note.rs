@@ -3505,7 +3505,9 @@ impl NoteView {
     /// Shipping's `HeaderMeetingControl`: Record, Stop while live, Share once the meeting is
     /// over, and nothing while the transcript finalizes.
     fn meeting_control(&self, colors: Theme, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        (self.mode != SessionMode::Finalizing).then(|| self.meeting_button(colors, cx))
+        (self.mode != SessionMode::Finalizing
+            && !(crate::local_only::ENABLED && self.meeting_over()))
+        .then(|| self.meeting_button(colors, cx))
     }
 
     fn meeting_button(&self, colors: Theme, cx: &mut Context<Self>) -> impl IntoElement {

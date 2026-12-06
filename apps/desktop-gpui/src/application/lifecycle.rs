@@ -86,6 +86,11 @@ fn notify(title: &'static str, message: String, cx: &mut App) {
 /// Shipping's feed for this build's channel and package (`platform/updater.rs`), in a channel
 /// run.
 fn updater(cx: &App) -> desktop_runtime::Result<Arc<NativeUpdater>> {
+    if crate::local_only::ENABLED {
+        return Err(ServiceError::Unsupported(
+            "Updates are disabled in this build.".into(),
+        ));
+    }
     let channel_run = crate::shipping_store::ShippingStore::get(cx).is_some();
     NativeUpdater::new(crate::platform::updater::config(channel_run)?).map(Arc::new)
 }

@@ -86,6 +86,14 @@ impl ProviderServices {
 
 impl HttpProvider {
     pub fn new(connection: Connection) -> Result<Self> {
+        if crate::local_only::ENABLED
+            && (!crate::local_only::llm_provider(&connection.provider)
+                || crate::local_only::loopback_url(&connection.base_url).is_none())
+        {
+            return Err(failure(
+                "Only loopback Ollama and LM Studio connections are supported.",
+            ));
+        }
         let protocol = match connection.provider.as_str() {
             "anthropic" | "claude" => Protocol::Anthropic,
             "google_generative_ai" => Protocol::Google,
@@ -95,6 +103,7 @@ impl HttpProvider {
         let timeout = request_timeout(&connection.provider, &connection.base_url);
         Ok(Self {
             client: reqwest::Client::builder()
+                .no_proxy()
                 .user_agent(ANARLOG_USER_AGENT)
                 .connect_timeout(Duration::from_secs(15))
                 .redirect(reqwest::redirect::Policy::none())

@@ -161,7 +161,7 @@ impl ProviderServices {
                 super::tools::executor(
                     self.runtime.clone(),
                     approvals.clone(),
-                    Some(super::tools::WebAccess {
+                    (!crate::local_only::ENABLED).then(|| super::tools::WebAccess {
                         api_url: self.api_url.clone(),
                         cloud: self.cloud.clone(),
                     }),
@@ -201,6 +201,49 @@ impl ProviderServices {
             return Err(failure("Choose a provider and model in settings."));
         }
         let config = preferences.provider(kind, &provider);
+        if crate::local_only::ENABLED {
+            let (model, base_url) = match kind {
+                ProviderKind::Stt if provider == crate::local_only::STT_PROVIDER => {
+                    let model = if batch {
+                        crate::local_only::BATCH_MODEL
+                    } else {
+                        crate::local_only::LIVE_MODEL
+                    };
+                    let endpoint = (self.local)(LocalRequest {
+                        model: model.into(),
+                        file: None,
+                        batch,
+                    })
+                    .await?;
+                    (model.into(), endpoint)
+                }
+                ProviderKind::Llm if crate::local_only::llm_provider(&provider) => {
+                    let base = config["base_url"].as_str().unwrap_or_default().trim();
+                    let base = if base.is_empty() {
+                        super::provider::default_base(&provider)
+                            .ok_or_else(|| failure("Choose a local summary provider."))?
+                    } else {
+                        base.to_owned()
+                    };
+                    let url = crate::local_only::loopback_url(&base)
+                        .ok_or_else(|| failure("The summary server must be on this Mac."))?;
+                    (model, url.to_string())
+                }
+                _ => {
+                    return Err(failure(
+                        "Choose an on-device transcription or local summary model.",
+                    ));
+                }
+            };
+            return Ok(Connection {
+                provider,
+                model,
+                base_url,
+                api_key: String::new(),
+                self_human_id: None,
+                device_fingerprint: String::new(),
+            });
+        }
         let mut connection = Connection {
             provider,
             model,

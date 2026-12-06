@@ -348,6 +348,22 @@ fn needs_keyring_check(kind: ProviderKind, provider: &str, base: &str) -> bool {
 
 impl Snapshot {
     fn choice(&self, key: &str) -> String {
+        if crate::local_only::ENABLED {
+            match key {
+                "current_stt_provider" => return crate::local_only::STT_PROVIDER.into(),
+                "current_stt_model" => return crate::local_only::LIVE_MODEL.into(),
+                "current_llm_provider" | "current_llm_model"
+                    if !self
+                        .parsed
+                        .get("current_llm_provider")
+                        .and_then(Value::as_str)
+                        .is_some_and(crate::local_only::llm_provider) =>
+                {
+                    return String::new();
+                }
+                _ => {}
+            }
+        }
         self.parsed
             .get(key)
             .and_then(Value::as_str)
@@ -458,6 +474,9 @@ impl Snapshot {
         clear_inline_key: bool,
     ) -> Result<Value> {
         if !base.is_empty() {
+            if crate::local_only::ENABLED && crate::local_only::loopback_url(base).is_none() {
+                return Err(failure("The summary server must be on this Mac."));
+            }
             let url = reqwest::Url::parse(base).map_err(|_| failure("Invalid provider URL"))?;
             let allow_http =
                 is_private_network_url(&url) || (!api_key_required(kind, provider) && !has_api_key);
@@ -552,6 +571,26 @@ pub(super) fn provider_logo(info: &ProviderInfo, size: f32, colors: &Theme) -> g
 }
 
 fn catalog(kind: ProviderKind) -> &'static [ProviderInfo] {
+    if crate::local_only::ENABLED {
+        static STT: std::sync::OnceLock<Vec<ProviderInfo>> = std::sync::OnceLock::new();
+        static LLM: std::sync::OnceLock<Vec<ProviderInfo>> = std::sync::OnceLock::new();
+        return match kind {
+            ProviderKind::Stt => STT.get_or_init(|| {
+                provider_catalog::STT
+                    .iter()
+                    .copied()
+                    .filter(|provider| provider.id == crate::local_only::STT_PROVIDER)
+                    .collect()
+            }),
+            ProviderKind::Llm => LLM.get_or_init(|| {
+                provider_catalog::LLM
+                    .iter()
+                    .copied()
+                    .filter(|provider| crate::local_only::llm_provider(provider.id))
+                    .collect()
+            }),
+        };
+    }
     match kind {
         ProviderKind::Stt => provider_catalog::STT,
         ProviderKind::Llm => provider_catalog::LLM,
@@ -1020,7 +1059,8 @@ impl ProviderView {
                 .await?;
             let active_llm = snapshot.choice("current_llm_provider");
             let mut sub_states = std::collections::HashMap::new();
-            for provider_id in SUBSCRIPTION_PROVIDERS {
+            let subscriptions: &[&str] = if crate::local_only::ENABLED { &[] } else { &SUBSCRIPTION_PROVIDERS };
+            for &provider_id in subscriptions {
                 let config = snapshot.provider_config_value(ProviderKind::Llm, provider_id);
                 let has_settings = config.is_some();
                 let keyring_read = secret_reader(ProviderKind::Llm, provider_id.to_owned()).await;

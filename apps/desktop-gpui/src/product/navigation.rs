@@ -319,6 +319,24 @@ pub fn opens_workspace(page: Page) -> bool {
     )
 }
 
+pub fn visible(page: Page) -> bool {
+    !crate::local_only::ENABLED
+        || matches!(
+            page.id,
+            "app"
+                | "appearance"
+                | "notifications"
+                | "transcription"
+                | "intelligence"
+                | "meetings"
+                | "folders"
+                | "imports"
+                | "permissions"
+                | "privacy"
+                | "shortcuts"
+        )
+}
+
 pub fn page(id: &str) -> Page {
     if id == "todo" {
         return page_entry("todo", "Workspace", "Todo", "", &[], false);
@@ -332,7 +350,7 @@ pub fn page(id: &str) -> Page {
     };
     PAGES
         .iter()
-        .find(|page| page.id == id)
+        .find(|page| page.id == id && visible(**page))
         .copied()
         .unwrap_or(PAGES[0])
 }

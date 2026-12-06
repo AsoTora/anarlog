@@ -71,7 +71,7 @@ impl UpdateMenu {
     }
 
     pub fn enabled(&self) -> bool {
-        !matches!(self, Self::Downloading(..))
+        !crate::local_only::ENABLED && !matches!(self, Self::Downloading(..))
     }
 
     /// Shipping's tray `set_update_available`: on from available until a failure.

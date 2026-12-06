@@ -361,13 +361,14 @@ impl ApplicationView {
                 }
                 Err(error) => this.status(&error.to_string(), cx),
             });
-            let _ = this.update(cx, |_, cx| {
-                release_notes::open_after_update(pins_runtime.clone(), cx)
-            });
+            if !crate::local_only::ENABLED {
+                let _ = this.update(cx, |_, cx| {
+                    release_notes::open_after_update(pins_runtime.clone(), cx)
+                });
+            }
         })
         .detach();
         let startup_runtime = runtime.clone();
-        let telemetry_store = shipping_store.clone();
         let editor_vault = storage.vault();
         let tray_settings = match shipping_store.clone() {
             Some(store) => lifecycle::TraySettings::Shipping(store),
@@ -473,7 +474,6 @@ impl ApplicationView {
             }
             crate::telemetry::track("app_started", &[]);
             crate::telemetry::track("app_opened", &[]);
-            crate::telemetry::track_first_open_if_needed(telemetry_store.as_ref());
             if let Some(mirror) = shipping_webview {
                 crate::shipping_webview::import(&mirror, &profile);
             }
@@ -565,7 +565,9 @@ impl ApplicationView {
                     if let Some(cloud) = native.cloud.service.clone() {
                         this.watch_cloud(cloud, cx);
                     }
-                    cloud_api::start(&native, cx);
+                    if !crate::local_only::ENABLED {
+                        cloud_api::start(&native, cx);
+                    }
                     this.native = Some(native);
                     if let Some(pending) = this.pending_product.take()
                         && this.workspace.read(cx).current_route() == pending.workspace_route
@@ -587,11 +589,15 @@ impl ApplicationView {
                             });
                         });
                     }
-                    this.start_schedule(cx);
+                    if !crate::local_only::ENABLED {
+                        this.start_schedule(cx);
+                    }
                     this.watch_preferences(cx);
                     this.start_lifecycle(cx);
-                    this.watch_updates(cx);
-                    this.open_onboarding_if_needed(cx);
+                    if !crate::local_only::ENABLED {
+                        this.watch_updates(cx);
+                        this.open_onboarding_if_needed(cx);
+                    }
                     if let Some(error) = recovery_error {
                         this.status(
                             &format!("Interrupted recording recovery failed: {error}"),
@@ -1827,6 +1833,20 @@ impl ApplicationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if crate::local_only::ENABLED
+            && matches!(
+                &route,
+                ProductRoute::Onboarding
+                    | ProductRoute::Account
+                    | ProductRoute::Billing
+                    | ProductRoute::CloudSync
+                    | ProductRoute::Share(_)
+                    | ProductRoute::Integrations
+                    | ProductRoute::Calendar
+            )
+        {
+            return;
+        }
         let Some(native) = &self.native else {
             if let Some(error) = &self.startup_error {
                 self.status(&format!("Native services failed to start: {error}"), cx);

@@ -1,0 +1,56 @@
+name: Build local Anarlog for macOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'AsoTora/anarlog' && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      ANARLOG_CHANNEL: stable
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: s
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: ./.github/actions/install_desktop_deps
+        with:
+          target: macos
+      - name: Build Apple Silicon desktop app
+        working-directory: apps/desktop-gpui
+        run: |
+          test "$(uname -m)" = arm64
+          export APP_VERSION="$(jq -er .version ../../release-version.json)"
+          cargo fmt --check
+          cargo build --locked --release --bin desktop-gpui -j 4
+          python3 packaging/bundle_local_mac.py --binary target/release/desktop-gpui \
+            --version "$APP_VERSION" --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/anarlog-package"
+          "$RUNNER_TEMP/anarlog-package/Anarlog.app/Contents/MacOS/anarlog" --help
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Anarlog-local-macOS-arm64
+          path: ${{ runner.temp }}/anarlog-package/Anarlog-macOS-arm64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Verify the local connection and export rules
+        working-directory: apps/desktop-gpui
+        run: |
+          cargo test --locked --release --lib -j 4 local_only::tests
+          cargo test --locked --release --lib -j 4 live_transcript_is_selected_by_default_and_explicit_tab_choices_are_preserved
+          cargo test --locked --release --lib -j 4 export_writes_the_chosen_parts_into_the_export_folder_and_remembers_them

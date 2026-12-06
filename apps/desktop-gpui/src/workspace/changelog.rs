@@ -73,6 +73,9 @@ pub fn url(version: &str) -> Option<String> {
 
 /// Fetches `url(version)` on the runtime's service executor.
 pub fn http(runtime: desktop_runtime::RuntimeHandle) -> Fetch {
+    if crate::local_only::ENABLED {
+        return Arc::new(|_| Box::pin(async { None }));
+    }
     Arc::new(move |version: String| {
         let reply = runtime.service(move |_| async move {
             let Some(url) = url(&version) else {

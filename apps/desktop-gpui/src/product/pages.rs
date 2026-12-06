@@ -2062,52 +2062,30 @@ impl PreferencesView {
         let colors = theme(window);
         let lock_label = i18n::t_resolved("Lock app", cx);
         page(i18n::t_resolved("Privacy", cx), 32.)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .child({
-                        let available = self.lock_available;
-                        let checked = self.flag("lock_app") && available;
-                        setting_row(
-                            lock_label,
-                            (!available).then_some(
-                                i18n::t(
-                                    "Device authentication is not available on this computer.",
-                                    cx,
-                                )
-                                .into(),
-                            ),
-                            false,
-                            controls::switch(
-                                "switch-lock_app",
-                                checked,
-                                available && !self.authenticating && self.writable("lock_app"),
-                                &colors,
-                                cx.listener(move |this, _, _, cx| this.toggle_lock(!checked, cx)),
-                            )
-                            .aria_label(lock_label.text),
-                            &colors,
+            .child(div().flex().flex_col().gap_4().child({
+                let available = self.lock_available;
+                let checked = self.flag("lock_app") && available;
+                setting_row(
+                    lock_label,
+                    (!available).then_some(
+                        i18n::t(
+                            "Device authentication is not available on this computer.",
+                            cx,
                         )
-                    })
-                    .child(self.switch_row(
-                        "telemetry_consent",
-                        i18n::t_resolved("Share usage data", cx),
-                        None,
-                        true,
+                        .into(),
+                    ),
+                    false,
+                    controls::switch(
+                        "switch-lock_app",
+                        checked,
+                        available && !self.authenticating && self.writable("lock_app"),
                         &colors,
-                        cx,
-                    ))
-                    .child(self.switch_row(
-                        "crash_reporting_consent",
-                        i18n::t_resolved("Share error reports", cx),
-                        None,
-                        true,
-                        &colors,
-                        cx,
-                    )),
-            )
+                        cx.listener(move |this, _, _, cx| this.toggle_lock(!checked, cx)),
+                    )
+                    .aria_label(lock_label.text),
+                    &colors,
+                )
+            }))
             .into_any_element()
     }
 

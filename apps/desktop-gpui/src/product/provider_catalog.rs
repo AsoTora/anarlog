@@ -1,5 +1,6 @@
 //! Provider catalogs from `settings/ai/{stt,llm}/shared.tsx`, in shipping's sorted order.
 
+#[derive(Clone, Copy)]
 pub struct ProviderInfo {
     pub id: &'static str,
     pub name: &'static str,
@@ -772,6 +773,13 @@ pub const APPLE_FOUNDATION_MODEL: &str = "System Language Model";
 /// `models` of each transcription provider in `settings/ai/stt/shared.tsx`; custom and
 /// NVIDIA take a typed model identifier instead.
 pub fn stt_models(provider: &str) -> &'static [&'static str] {
+    if crate::local_only::ENABLED {
+        return if provider == crate::local_only::STT_PROVIDER {
+            &[crate::local_only::LIVE_MODEL]
+        } else {
+            &[]
+        };
+    }
     match provider {
         "anarlog" => &["cloud"],
         "soniqo" => &["soniqo-parakeet-streaming", "soniqo-parakeet-batch"],
