@@ -114,6 +114,7 @@ impl Request {
 }
 
 /// The live preview connection, when the selected provider resolves.
+#[cfg(any(test, feature = "hosted-providers"))]
 pub async fn preview(services: &ProviderServices, request: &Request) -> Option<PreviewConfig> {
     let connection = services
         .connection(&request.preferences, ProviderKind::Stt, false)
@@ -133,6 +134,11 @@ pub async fn preview(services: &ProviderServices, request: &Request) -> Option<P
             ..Default::default()
         },
     })
+}
+
+#[cfg(not(any(test, feature = "hosted-providers")))]
+pub async fn preview(_: &ProviderServices, _: &Request) -> Option<PreviewConfig> {
+    None
 }
 
 pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Result<Target> {

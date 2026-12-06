@@ -2,9 +2,14 @@
 //! recording to the selected realtime provider so words appear in the panel while speaking.
 //! A failed preview never interrupts the WAV recording; the batch transcript is used instead.
 
+#[cfg(any(test, feature = "hosted-providers"))]
 use futures::StreamExt;
-use owhisper_client::{FinalizeHandle, ListenClient, ListenClientInput, RealtimeSttAdapter};
-use owhisper_interface::{ListenParams, stream::StreamResponse};
+use owhisper_client::ListenClientInput;
+#[cfg(any(test, feature = "hosted-providers"))]
+use owhisper_client::{FinalizeHandle, ListenClient, RealtimeSttAdapter};
+use owhisper_interface::ListenParams;
+#[cfg(any(test, feature = "hosted-providers"))]
+use owhisper_interface::stream::StreamResponse;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -98,6 +103,16 @@ impl Drop for Preview {
     }
 }
 
+#[cfg(not(any(test, feature = "hosted-providers")))]
+async fn run(
+    _: PreviewConfig,
+    _: mpsc::Receiver<ListenClientInput>,
+    _: &Updates,
+) -> Result<String, ()> {
+    Err(())
+}
+
+#[cfg(any(test, feature = "hosted-providers"))]
 async fn run(
     config: PreviewConfig,
     receiver: mpsc::Receiver<ListenClientInput>,
@@ -140,6 +155,7 @@ async fn run(
     }
 }
 
+#[cfg(any(test, feature = "hosted-providers"))]
 async fn listen<A: RealtimeSttAdapter>(
     mut config: PreviewConfig,
     mut receiver: mpsc::Receiver<ListenClientInput>,
@@ -201,6 +217,7 @@ async fn listen<A: RealtimeSttAdapter>(
 }
 
 /// Final segments by start time plus the newest partial, as the panel shows them.
+#[cfg(any(test, feature = "hosted-providers"))]
 #[derive(Default)]
 struct Transcript {
     append_turns: bool,
@@ -208,6 +225,7 @@ struct Transcript {
     partial: Option<(f64, String)>,
 }
 
+#[cfg(any(test, feature = "hosted-providers"))]
 impl Transcript {
     fn text(&self) -> String {
         self.segments
