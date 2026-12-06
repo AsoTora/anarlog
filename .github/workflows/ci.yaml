@@ -15,9 +15,7 @@ jobs:
       - run: |
           python3 .github/scripts/test_check_swift_bridge_modules.py
           python3 .github/scripts/check_swift_bridge_modules.py
-      - run: node scripts/sync-desktop-changelogs.mjs --check
       - run: node scripts/release-version.mjs --check
-      - run: node scripts/release-version.mjs --mobile --check
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           run_install: false
@@ -38,8 +36,6 @@ jobs:
           scripts/security-dependencies.test.mjs
           scripts/publish-anarlog-skill.test.mjs
           scripts/repack-linux-appimage.test.mjs
-          scripts/update-apt-repository.test.mjs
-          scripts/verify-apt-repository.test.mjs
           scripts/update-aur-pkgbuild.test.mjs
           apps/desktop-gpui/packaging/prepare-meeting-helpers.test.mjs
       - run: python3 -m unittest discover -s apps/desktop-gpui/packaging

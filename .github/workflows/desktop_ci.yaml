@@ -21,7 +21,6 @@ on:
       - .github/workflows/desktop_ci.yaml
       - Cargo.toml
       - Cargo.lock
-      - apps/cli/**
       - apps/desktop-gpui/**
       - browser-meeting-extension/**
       - crates/**
@@ -38,7 +37,6 @@ on:
       - .github/workflows/desktop_ci.yaml
       - Cargo.toml
       - Cargo.lock
-      - apps/cli/**
       - apps/desktop-gpui/**
       - browser-meeting-extension/**
       - crates/**

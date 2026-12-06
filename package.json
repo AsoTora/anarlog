@@ -1,9 +1,7 @@
 {
   "scripts": {
-    "dev": "node scripts/dev.mjs stack",
+    "dev": "node scripts/dev.mjs desktop",
     "dev:desktop": "node scripts/dev.mjs desktop",
-    "dev:web": "node scripts/dev.mjs web",
-    "dev:api": "node scripts/dev.mjs api",
     "fmt:check": "dprint check",
     "fmt": "dprint fmt",
     "lint": "pnpm lint:oxlint && pnpm lint:eslint",
