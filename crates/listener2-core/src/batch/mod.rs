@@ -1,5 +1,6 @@
 mod accumulator;
 mod bleed;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 mod consolidate;
 mod diarize;
 mod progressive;
@@ -10,16 +11,21 @@ mod upload;
 
 use std::sync::Arc;
 
-use owhisper_client::{AdapterKind, OpenAIAdapter};
+use owhisper_client::AdapterKind;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+use owhisper_client::OpenAIAdapter;
 
 use crate::{BatchEvent, BatchRuntime};
 
 use bleed::suppress_cross_channel_bleed;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 use consolidate::consolidate_hosted_speakers;
 pub use diarize::KnownSpeaker;
 use diarize::apply_local_diarization;
 use progressive::run_progressive_batch_session;
-use simple::{run_apple_speech_batch, run_direct_batch_for_adapter_kind, run_soniqo_batch};
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+use simple::run_direct_batch_for_adapter_kind;
+use simple::{run_apple_speech_batch, run_soniqo_batch};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, strum::Display, strum::EnumString)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -201,6 +207,7 @@ pub fn uses_local_diarization(params: &BatchParams) -> bool {
 
 pub fn expects_progressive_batch(params: &BatchParams) -> bool {
     match params.provider {
+        #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
         BatchProvider::Am | BatchProvider::OpenAI => {
             let listen_params = owhisper_interface::ListenParams {
                 model: params.model.clone(),
@@ -255,9 +262,9 @@ async fn run_batch_inner(
         }
         BatchProvider::Soniqo => run_soniqo_batch(runtime, params, listen_params).await,
         BatchProvider::AppleSpeech => run_apple_speech_batch(runtime, params, listen_params).await,
-        _ if owhisper_client::HOSTED_PROVIDERS => {
-            run_hosted_batch(runtime, params, listen_params).await
-        }
+        #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+        _ => run_hosted_batch(runtime, params, listen_params).await,
+        #[cfg(all(feature = "on-device-only", not(feature = "hosted-providers")))]
         provider => Err(crate::BatchFailure::BatchCapabilityUnsupported {
             provider: batch_provider_label(provider),
         }
@@ -267,12 +274,12 @@ async fn run_batch_inner(
     let (runtime, params, listen_params) = post_process;
     suppress_cross_channel_bleed(&mut output.response);
     apply_local_diarization(runtime.clone(), &params, &listen_params, &mut output).await;
-    if owhisper_client::HOSTED_PROVIDERS {
-        consolidate_hosted_speakers(runtime, &params, &listen_params, &mut output).await;
-    }
+    #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+    consolidate_hosted_speakers(runtime, &params, &listen_params, &mut output).await;
     Ok(output)
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 async fn run_hosted_batch(
     runtime: Arc<dyn BatchRuntime>,
     params: BatchParams,
@@ -304,6 +311,7 @@ async fn run_hosted_batch(
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn resolve_batch_adapter_kind(
     params: &BatchParams,
     listen_params: &owhisper_interface::ListenParams,
@@ -320,6 +328,7 @@ fn resolve_batch_adapter_kind(
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn supports_progressive_batch(adapter_kind: AdapterKind, model: Option<&str>) -> bool {
     match adapter_kind {
         AdapterKind::Argmax => true,

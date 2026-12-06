@@ -520,6 +520,12 @@ pub(crate) fn batch_provider(provider: &str, model: &str) -> Result<BatchProvide
     }
 }
 
+#[cfg(not(test))]
+fn stt_base(_: &str) -> Option<String> {
+    None
+}
+
+#[cfg(test)]
 fn stt_base(provider: &str) -> Option<String> {
     let base = match provider {
         "assemblyai" => "https://api.assemblyai.com",

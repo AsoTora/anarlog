@@ -5,6 +5,8 @@ edition = "2024"
 
 [features]
 default = []
+on-device-only = ["owhisper-client/on-device-only"]
+hosted-providers = ["owhisper-client/hosted-providers"]
 directml = ["anlg-pyannote-local/directml", "anlg-embedding/directml"]
 specta = ["dep:specta"]
 

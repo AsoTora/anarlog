@@ -1,15 +1,25 @@
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 mod direct;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 mod google_cloud;
 mod local;
 
-pub(super) use direct::{CHANNEL_SPLIT_METADATA_KEY, run_direct_batch_for_adapter_kind};
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+pub(super) use direct::run_direct_batch_for_adapter_kind;
+
+/// Identifies an imported transcription with separately processed audio channels.
+pub(in crate::batch) const CHANNEL_SPLIT_METADATA_KEY: &str = "channel_split";
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+pub(super) use local::resample_audio_to_channel_files_until;
 pub(super) use local::{
-    ChannelCollapse, ResampledChannelFile, resample_audio_to_channel_files_until,
-    resample_audio_to_channel_files_with, run_apple_speech_batch, run_soniqo_batch,
+    ChannelCollapse, ResampledChannelFile, resample_audio_to_channel_files_with,
+    run_apple_speech_batch, run_soniqo_batch,
 };
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 #[cfg(test)]
 use super::upload::segment_plan;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 #[cfg(test)]
 use direct::{
     DIRECT_BATCH_TIMEOUT_CEILING, DIRECT_BATCH_TIMEOUT_FLOOR, RATE_LIMIT_BASE_DELAY,
@@ -18,6 +28,7 @@ use direct::{
     run_channel_split_batch, run_direct_batch, run_direct_batch_with_timeout,
     uploads_channels_separately,
 };
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 #[cfg(test)]
 use local::{
     FixedSoniqoFileChunkIterator, LOCAL_BATCH_CANCELLED, MAX_LOCAL_BATCH_CHANNELS,
@@ -28,5 +39,6 @@ use local::{
     soniqo_diarization_plan_within_limit, soniqo_diarization_speaker_count, soniqo_language_hint,
 };
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 #[cfg(test)]
 mod tests;

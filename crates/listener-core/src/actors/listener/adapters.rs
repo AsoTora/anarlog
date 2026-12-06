@@ -4,6 +4,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use bytes::Bytes;
 use ractor::{ActorProcessingErr, ActorRef};
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 use owhisper_client::{
     AdapterKind, AlebexAdapter, AnarlogAdapter, ArgmaxAdapter, AssemblyAIAdapter, CartesiaAdapter,
     DashScopeAdapter, DashScopeStreamingAdapter, DeepgramAdapter, DeepgramFluxAdapter,
@@ -16,13 +17,15 @@ use owhisper_interface::stream::{Extra, StreamResponse};
 use owhisper_interface::{ControlMessage, MixedMessage};
 
 use super::stream::process_stream;
-use super::{
-    ChannelSender, DEVICE_FINGERPRINT_HEADER, ListenerArgs, ListenerMsg, actor_error,
-    actor_error_with_degraded, actor_error_with_degraded_retry,
-};
+use super::{ChannelSender, ListenerArgs, ListenerMsg, actor_error};
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+use super::{DEVICE_FINGERPRINT_HEADER, actor_error_with_degraded, actor_error_with_degraded_retry};
 
-use crate::{DegradedError, SessionErrorEvent};
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+use crate::DegradedError;
+use crate::SessionErrorEvent;
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn client_build_error(args: &ListenerArgs, error: owhisper_client::Error) -> ActorProcessingErr {
     let message = error.to_string();
     args.runtime.emit_error(SessionErrorEvent::ConnectionError {
@@ -41,6 +44,7 @@ fn client_build_error(args: &ListenerArgs, error: owhisper_client::Error) -> Act
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn classify_ws_connect_failure(provider: &str, error: &anlg_ws_client::Error) -> DegradedError {
     if error.is_auth_error() {
         return DegradedError::AuthenticationFailed {
@@ -64,6 +68,7 @@ fn classify_ws_connect_failure(provider: &str, error: &anlg_ws_client::Error) ->
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn ws_connect_error(args: &ListenerArgs, error: anlg_ws_client::Error) -> ActorProcessingErr {
     let provider =
         AdapterKind::from_url_and_languages(&args.base_url, &args.languages, Some(&args.model))
@@ -144,10 +149,26 @@ pub(super) async fn spawn_rx_task(
         return Ok((result.0, result.1, result.2, "apple-speech".to_string()));
     }
 
-    if !owhisper_client::HOSTED_PROVIDERS {
-        return Err(actor_error("Choose an on-device live transcription model."));
-    }
+    #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+    return spawn_hosted_rx_task(args, myself).await;
 
+    #[cfg(all(feature = "on-device-only", not(feature = "hosted-providers")))]
+    Err(actor_error("Choose an on-device live transcription model."))
+}
+
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+async fn spawn_hosted_rx_task(
+    args: ListenerArgs,
+    myself: ActorRef<ListenerMsg>,
+) -> Result<
+    (
+        ChannelSender,
+        tokio::task::JoinHandle<Vec<StreamResponse>>,
+        tokio::sync::oneshot::Sender<()>,
+        String,
+    ),
+    ActorProcessingErr,
+> {
     let adapter_kind =
         AdapterKind::from_url_and_languages(&args.base_url, &args.languages, Some(&args.model));
     let is_dual = matches!(args.mode, crate::actors::ChannelMode::MicAndSpeaker);
@@ -491,6 +512,7 @@ async fn spawn_apple_speech_rx_task(
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn build_listen_params(args: &ListenerArgs) -> owhisper_interface::ListenParams {
     let redemption_time_ms = if args.onboarding { "60" } else { "400" };
     let custom_query = std::collections::HashMap::from([(
@@ -512,6 +534,7 @@ fn build_listen_params(args: &ListenerArgs) -> owhisper_interface::ListenParams 
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn expected_speakers(args: &ListenerArgs) -> Option<u32> {
     crate::expected_speakers_per_channel(&args.participant_human_ids, args.self_human_id.as_deref())
 }
@@ -546,6 +569,7 @@ fn build_extra(args: &ListenerArgs) -> (f64, Extra) {
     (session_offset_secs, extra)
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 fn desktop_connect_policy() -> anlg_ws_client::client::WebSocketConnectPolicy {
     anlg_ws_client::client::WebSocketConnectPolicy {
         connect_timeout: Duration::from_secs(4),
@@ -554,6 +578,7 @@ fn desktop_connect_policy() -> anlg_ws_client::client::WebSocketConnectPolicy {
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 async fn spawn_rx_task_single_with_adapter<A: RealtimeSttAdapter>(
     args: ListenerArgs,
     myself: ActorRef<ListenerMsg>,
@@ -605,6 +630,7 @@ async fn spawn_rx_task_single_with_adapter<A: RealtimeSttAdapter>(
     Ok((ChannelSender::Single(tx), rx_task, shutdown_tx))
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 async fn spawn_rx_task_dual_with_adapter<A: RealtimeSttAdapter>(
     args: ListenerArgs,
     myself: ActorRef<ListenerMsg>,
@@ -656,6 +682,7 @@ async fn spawn_rx_task_dual_with_adapter<A: RealtimeSttAdapter>(
     Ok((ChannelSender::Dual(tx), rx_task, shutdown_tx))
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

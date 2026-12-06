@@ -1,12 +1,16 @@
-use owhisper_client::{ArgmaxAdapter, OpenAIAdapter, WhisperCppAdapter};
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+use owhisper_client::{ArgmaxAdapter, OpenAIAdapter};
+use owhisper_client::WhisperCppAdapter;
 use ractor::{ActorProcessingErr, ActorRef};
 use tracing::Instrument;
 
 use super::ProgressiveProvider;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+use super::actor::report_start_failure;
 use super::actor::{
-    BatchArgs, BatchMsg, BatchStartNotifier, process_provider_stream, report_start_failure,
-    report_stream_start_failure,
+    BatchArgs, BatchMsg, BatchStartNotifier, process_provider_stream, report_stream_start_failure,
 };
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 use super::segmented::{open_segmented_stream, plan_openai_segments};
 
 pub(super) async fn spawn_progressive_batch_task(
@@ -20,21 +24,19 @@ pub(super) async fn spawn_progressive_batch_task(
     ActorProcessingErr,
 > {
     match args.progressive_provider {
-        ProgressiveProvider::Argmax if owhisper_client::HOSTED_PROVIDERS => {
+        #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+        ProgressiveProvider::Argmax => {
             spawn_argmax_progressive_batch_task(args, myself).await
         }
-        ProgressiveProvider::OpenAI if owhisper_client::HOSTED_PROVIDERS => {
+        #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+        ProgressiveProvider::OpenAI => {
             spawn_openai_batch_task(args, myself).await
         }
         ProgressiveProvider::WhisperCpp => spawn_whispercpp_batch_task(args, myself).await,
-        provider => Err(format!(
-            "Batch provider {} is unavailable in this build",
-            provider.label()
-        )
-        .into()),
     }
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 async fn spawn_argmax_progressive_batch_task(
     args: BatchArgs,
     myself: ActorRef<BatchMsg>,
@@ -148,6 +150,7 @@ async fn spawn_whispercpp_batch_task(
     Ok((rx_task, shutdown_tx))
 }
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 async fn spawn_openai_batch_task(
     args: BatchArgs,
     myself: ActorRef<BatchMsg>,

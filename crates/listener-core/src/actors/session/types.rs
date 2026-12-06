@@ -73,8 +73,6 @@ pub fn resolve_transcription_mode(
     model: &str,
     languages: &[anlg_language::Language],
 ) -> TranscriptionMode {
-    use owhisper_client::{AdapterKind, Provider};
-
     if requested == TranscriptionMode::Batch {
         return TranscriptionMode::Batch;
     }
@@ -102,9 +100,20 @@ pub fn resolve_transcription_mode(
     if anlg_transcribe_speechanalyzer::is_local_base_url(base_url) {
         return TranscriptionMode::Batch;
     }
-    if !owhisper_client::HOSTED_PROVIDERS {
-        return TranscriptionMode::Batch;
-    }
+    #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+    return resolve_hosted_transcription_mode(base_url, model, languages);
+
+    #[cfg(all(feature = "on-device-only", not(feature = "hosted-providers")))]
+    TranscriptionMode::Batch
+}
+
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+fn resolve_hosted_transcription_mode(
+    base_url: &str,
+    model: &str,
+    languages: &[anlg_language::Language],
+) -> TranscriptionMode {
+    use owhisper_client::{AdapterKind, Provider};
 
     let adapter_kind = AdapterKind::from_url_and_languages(base_url, languages, Some(model));
 

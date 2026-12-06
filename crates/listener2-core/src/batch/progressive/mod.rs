@@ -1,9 +1,11 @@
 mod actor;
 mod bootstrap;
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 mod segmented;
 
 use std::sync::Arc;
 
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
 use owhisper_client::{AdapterKind, OpenAIAdapter};
 
 use crate::BatchRuntime;
@@ -12,8 +14,10 @@ use super::{BatchParams, BatchRunOutput};
 
 #[derive(Debug, Clone, Copy, strum::IntoStaticStr)]
 pub(super) enum ProgressiveProvider {
+    #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
     #[strum(serialize = "argmax")]
     Argmax,
+    #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
     #[strum(serialize = "openai")]
     OpenAI,
     #[strum(serialize = "whispercpp")]
@@ -42,12 +46,24 @@ fn resolve_progressive_provider(
     if matches!(params.provider, super::BatchProvider::WhisperLocal) {
         return Ok(ProgressiveProvider::WhisperCpp);
     }
-    if !owhisper_client::HOSTED_PROVIDERS {
-        return Err(crate::BatchFailure::ProgressiveBatchUnsupported {
+    #[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+    return resolve_hosted_progressive_provider(params, listen_params);
+
+    #[cfg(all(feature = "on-device-only", not(feature = "hosted-providers")))]
+    {
+        let _ = listen_params;
+        Err(crate::BatchFailure::ProgressiveBatchUnsupported {
             provider: super::batch_provider_label(params.provider.clone()),
         }
-        .into());
+        .into())
     }
+}
+
+#[cfg(any(not(feature = "on-device-only"), feature = "hosted-providers"))]
+fn resolve_hosted_progressive_provider(
+    params: &BatchParams,
+    listen_params: &owhisper_interface::ListenParams,
+) -> crate::Result<ProgressiveProvider> {
     match params.provider {
         super::BatchProvider::OpenAI
             if OpenAIAdapter::supports_progressive_batch_model(listen_params.model.as_deref()) =>

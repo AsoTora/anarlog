@@ -159,6 +159,42 @@ pub fn fallback_models(kind: ProviderKind, provider: &str) -> Vec<ModelEntry> {
     }
 }
 
+#[cfg(not(test))]
+pub async fn fetch_models(
+    kind: ProviderKind,
+    provider: &str,
+    base_url: &str,
+    _api_key: Option<&str>,
+    _cloud_token: Option<&str>,
+) -> Vec<ModelEntry> {
+    if !supports_live_models(kind, provider) {
+        return Vec::new();
+    }
+    let Some(url) = crate::local_only::loopback_url(base_url.trim()) else {
+        return Vec::new();
+    };
+    let base = url.as_str().trim_end_matches('/');
+    if provider == "ollama" {
+        return fetch_ollama_models_within(REQUEST_TIMEOUT, base, &[]).await;
+    }
+    let Some(compat_url) = crate::meeting::provider::openai_compat_endpoint(base, "models")
+    else {
+        return Vec::new();
+    };
+    let compat = get_json(&compat_url, &[]).await;
+    if provider == "lmstudio" {
+        let native_url = lmstudio_native_models_url(base);
+        let native = if native_url == compat_url {
+            None
+        } else {
+            get_json(&native_url, &[]).await
+        };
+        return parse_lmstudio_models(native.as_ref(), compat.as_ref());
+    }
+    compat.map_or_else(Vec::new, |body| parse_openai_like_models(&body, None))
+}
+
+#[cfg(test)]
 pub async fn fetch_models(
     kind: ProviderKind,
     provider: &str,
@@ -169,31 +205,6 @@ pub async fn fetch_models(
     if !supports_live_models(kind, provider) {
         return Vec::new();
     }
-    if crate::local_only::ENABLED {
-        let Some(url) = crate::local_only::loopback_url(base_url.trim()) else {
-            return Vec::new();
-        };
-        let base = url.as_str().trim_end_matches('/');
-        if provider == "ollama" {
-            return fetch_ollama_models_within(REQUEST_TIMEOUT, base, &[]).await;
-        }
-        let Some(compat_url) = crate::meeting::provider::openai_compat_endpoint(base, "models")
-        else {
-            return Vec::new();
-        };
-        let compat = get_json(&compat_url, &[]).await;
-        if provider == "lmstudio" {
-            let native_url = lmstudio_native_models_url(base);
-            let native = if native_url == compat_url {
-                None
-            } else {
-                get_json(&native_url, &[]).await
-            };
-            return parse_lmstudio_models(native.as_ref(), compat.as_ref());
-        }
-        return compat.map_or_else(Vec::new, |body| parse_openai_like_models(&body, None));
-    }
-
     let trimmed_base = base_url.trim().trim_end_matches('/');
     let trimmed_key = api_key.map(str::trim).filter(|value| !value.is_empty());
 
@@ -507,6 +518,7 @@ pub async fn fetch_models(
     }
 }
 
+#[cfg(test)]
 async fn fetch_stt_models(
     provider: &str,
     trimmed_base: &str,

@@ -1055,13 +1055,16 @@ pub(crate) fn openai_compat_endpoint(base_url: &str, endpoint: &str) -> Option<S
     Some(url.into())
 }
 
+#[cfg(not(test))]
 pub fn default_base(provider: &str) -> Option<String> {
-    if crate::local_only::ENABLED {
-        return crate::product::provider_catalog::LLM
-            .iter()
-            .find(|entry| entry.id == provider)
-            .map(|entry| entry.base_url.to_owned());
-    }
+    crate::product::provider_catalog::LLM
+        .iter()
+        .find(|entry| entry.id == provider)
+        .map(|entry| entry.base_url.to_owned())
+}
+
+#[cfg(test)]
+pub fn default_base(provider: &str) -> Option<String> {
     Some(
         match provider {
             "anthropic" | "claude" => "https://api.anthropic.com/v1",

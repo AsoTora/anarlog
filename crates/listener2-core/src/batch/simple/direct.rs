@@ -22,6 +22,8 @@ use super::super::{
 };
 use crate::BatchRuntime;
 
+use super::CHANNEL_SPLIT_METADATA_KEY;
+
 pub(super) const DIRECT_BATCH_TIMEOUT_FLOOR: Duration = Duration::from_secs(15 * 60);
 pub(super) const DIRECT_BATCH_TIMEOUT_CEILING: Duration = Duration::from_secs(6 * 60 * 60);
 const DIRECT_BATCH_TIMEOUT_BUFFER: Duration = Duration::from_secs(5 * 60);
@@ -48,10 +50,6 @@ impl PreparedBatchUpload {
         }
     }
 }
-
-/// Marks a response whose channels were transcribed one upload at a time, so
-/// unlabeled channels get the same on-device diarization as local providers.
-pub(in crate::batch) const CHANNEL_SPLIT_METADATA_KEY: &str = "channel_split";
 
 /// Whisper-based OpenAI-compatible providers downmix a multichannel upload to
 /// mono and return word timestamps without speaker labels, which collapses the
