@@ -384,7 +384,9 @@ impl ExportModal {
     }
 
     fn directory(&self) -> Option<PathBuf> {
-        if let Some(directory) = &self.directory_override {
+        if self.directory_is_configurable()
+            && let Some(directory) = &self.directory_override
+        {
             return Some(directory.clone());
         }
         let stored = self
@@ -397,6 +399,12 @@ impl ExportModal {
         } else {
             Some(PathBuf::from(stored))
         }
+    }
+
+    fn directory_is_configurable(&self) -> bool {
+        self.settings()
+            .and_then(|snapshot| snapshot.get("export_directory"))
+            .is_some_and(|setting| setting.source != "Managed")
     }
 
     fn choose_directory(&mut self, cx: &mut Context<Self>) {
@@ -412,7 +420,9 @@ impl ExportModal {
             };
             if let Some(directory) = paths.into_iter().next() {
                 let _ = this.update(cx, |this, cx| {
-                    if let ExportModalPhase::Ready { failed, .. } = &mut this.phase {
+                    if this.directory_is_configurable()
+                        && let ExportModalPhase::Ready { failed, .. } = &mut this.phase
+                    {
                         *failed = false;
                         this.directory_override = Some(directory);
                         cx.notify();
@@ -833,7 +843,7 @@ impl Render for ExportModal {
                         controls::outline_button(
                             "export-choose-directory",
                             choose.text,
-                            self.is_ready(),
+                            self.is_ready() && self.directory_is_configurable(),
                             colors,
                             Some(Box::new(
                                 cx.listener(|this, _, _, cx| this.choose_directory(cx)),
@@ -973,14 +983,15 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.executor().allow_parking();
-        let directory = tempfile::tempdir().unwrap();
+        let profile = tempfile::tempdir().unwrap();
+        let default_directory = tempfile::tempdir().unwrap();
         let exports = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
-            database: directory.path().join("library.sqlite"),
+            database: profile.path().join("library.sqlite"),
         })
         .unwrap();
         futures::executor::block_on(ready.receive()).unwrap();
-        let folder = exports.path().to_string_lossy().into_owned();
+        let folder = default_directory.path().to_string_lossy().into_owned();
         futures::executor::block_on(async {
             runtime
                 .submit(move |services| async move {
@@ -1066,6 +1077,7 @@ mod tests {
         });
         window
             .update(cx, |modal, _, cx| {
+                modal.directory_override = Some(exports.path().to_owned());
                 modal.export(cx);
             })
             .unwrap();
@@ -1085,6 +1097,18 @@ mod tests {
         });
         assert_eq!(stored["export_format"].value, json!("md"));
         assert_eq!(stored["export_include_memo"].value, json!(true));
+        assert_eq!(
+            stored["export_directory"].value,
+            json!(default_directory.path().to_str().unwrap())
+        );
+        window
+            .update(cx, |modal, _, cx| {
+                let mut managed = stored;
+                managed.get_mut("export_directory").unwrap().source = "Managed";
+                modal.apply_settings_snapshot(managed, cx);
+                assert_eq!(modal.directory().as_deref(), Some(default_directory.path()));
+            })
+            .unwrap();
         futures::executor::block_on(runtime.shutdown()).unwrap();
     }
 
