@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use anlg_local_model::LocalModel;
+use anlg_local_model::{LocalModel, SoniqoModel};
 use anlg_model_downloader::{DownloadStatus, ModelDownloadManager, ModelDownloaderRuntime};
 use desktop_runtime::{CancellationToken, Result, ServiceError};
 use tokio::process::{Child, Command};
@@ -96,13 +96,10 @@ impl ModelService {
 
     pub fn registry() -> Vec<LocalModel> {
         if crate::local_only::ENABLED {
-            return [
-                crate::local_only::LIVE_MODEL,
-                crate::local_only::BATCH_MODEL,
-            ]
-            .into_iter()
-            .filter_map(|id| Self::resolve(id).ok())
-            .collect();
+            return vec![
+                LocalModel::Soniqo(SoniqoModel::ParakeetStreaming),
+                LocalModel::Soniqo(SoniqoModel::ParakeetBatch),
+            ];
         }
         anlg_local_stt_core::SUPPORTED_MODELS
             .iter()
