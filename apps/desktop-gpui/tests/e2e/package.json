@@ -1,0 +1,12 @@
+{
+  "name": "anarlog-desktop-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "e2e run --headed --workers 1"
+  },
+  "devDependencies": {
+    "@e2e-dev/desktop": "0.1.1",
+    "e2e": "0.26.1"
+  }
+}
