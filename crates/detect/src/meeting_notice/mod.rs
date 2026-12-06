@@ -21,7 +21,7 @@ use crate::{
 
 /// The disclosure Anarlog posts in the meeting chat. Chat capture ignores it as a consent reply.
 pub const MEETING_DISCLOSURE_MESSAGE: &str =
-    "I'm using Anarlog to record and transcribe this meeting. https://anarlog.so";
+    "I'm using Anarlog to record and transcribe this meeting.";
 
 pub const MEETING_DISCLOSURE_MESSAGE_VERSION: &str = "anarlog-disclosure-v1";
 

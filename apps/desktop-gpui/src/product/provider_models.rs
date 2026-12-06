@@ -52,6 +52,9 @@ pub struct ModelEntry {
 }
 
 pub fn supports_live_models(kind: ProviderKind, provider: &str) -> bool {
+    if crate::local_only::ENABLED {
+        return kind == ProviderKind::Llm && crate::local_only::llm_provider(provider);
+    }
     match kind {
         ProviderKind::Llm => matches!(
             provider,
@@ -114,6 +117,19 @@ pub fn fallback_models(kind: ProviderKind, provider: &str) -> Vec<ModelEntry> {
             })
             .collect()
     };
+    if crate::local_only::ENABLED {
+        return if kind == ProviderKind::Stt {
+            provider_catalog::stt_models(provider)
+                .iter()
+                .map(|id| ModelEntry {
+                    id: (*id).into(),
+                    label: provider_catalog::stt_model_label(id).into(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+    }
     match (kind, provider) {
         (ProviderKind::Llm, "anarlog") => provider_catalog::ANARLOG_LLM_MODELS
             .iter()
@@ -152,6 +168,29 @@ pub async fn fetch_models(
 ) -> Vec<ModelEntry> {
     if !supports_live_models(kind, provider) {
         return Vec::new();
+    }
+    if crate::local_only::ENABLED {
+        let Some(url) = crate::local_only::loopback_url(base_url.trim()) else {
+            return Vec::new();
+        };
+        let base = url.as_str().trim_end_matches('/');
+        if provider == "ollama" {
+            return fetch_ollama_models_within(REQUEST_TIMEOUT, base, &[]).await;
+        }
+        let Some(compat_url) = crate::meeting::provider::openai_compat_endpoint(base, "models") else {
+            return Vec::new();
+        };
+        let compat = get_json(&compat_url, &[]).await;
+        if provider == "lmstudio" {
+            let native_url = lmstudio_native_models_url(base);
+            let native = if native_url == compat_url {
+                None
+            } else {
+                get_json(&native_url, &[]).await
+            };
+            return parse_lmstudio_models(native.as_ref(), compat.as_ref());
+        }
+        return compat.map_or_else(Vec::new, |body| parse_openai_like_models(&body, None));
     }
 
     let trimmed_base = base_url.trim().trim_end_matches('/');

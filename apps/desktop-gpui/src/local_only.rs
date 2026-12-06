@@ -4,9 +4,19 @@ pub(crate) const ENABLED: bool = !cfg!(test);
 pub(crate) const STT_PROVIDER: &str = "soniqo";
 pub(crate) const LIVE_MODEL: &str = "soniqo-parakeet-streaming";
 pub(crate) const BATCH_MODEL: &str = "soniqo-parakeet-batch";
+pub(crate) const WHISPER_PROVIDER: &str = "whisper";
+pub(crate) const WHISPER_MODEL: &str = "whisper-base";
+pub(crate) const LLAMA_SERVER_PROVIDER: &str = "llama_server";
 
 pub(crate) fn llm_provider(provider: &str) -> bool {
-    matches!(provider, "ollama" | "lmstudio")
+    matches!(provider, "ollama" | "lmstudio" | LLAMA_SERVER_PROVIDER)
+}
+
+pub(crate) fn stt_selection(provider: Option<&str>) -> (&'static str, &'static str) {
+    match provider {
+        Some(WHISPER_PROVIDER) => (WHISPER_PROVIDER, WHISPER_MODEL),
+        _ => (STT_PROVIDER, LIVE_MODEL),
+    }
 }
 
 pub(crate) fn loopback_url(raw: &str) -> Option<Url> {
@@ -34,6 +44,19 @@ pub(crate) fn loopback_url(raw: &str) -> Option<Url> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_only_the_local_provider_choices() {
+        assert_eq!(stt_selection(None), (STT_PROVIDER, LIVE_MODEL));
+        assert_eq!(stt_selection(Some("deepgram")), (STT_PROVIDER, LIVE_MODEL));
+        assert_eq!(stt_selection(Some(WHISPER_PROVIDER)), (WHISPER_PROVIDER, WHISPER_MODEL));
+        for provider in ["ollama", "lmstudio", LLAMA_SERVER_PROVIDER] {
+            assert!(llm_provider(provider));
+        }
+        for provider in ["openai", "chatgpt", "anthropic", "openrouter", "custom"] {
+            assert!(!llm_provider(provider));
+        }
+    }
 
     #[test]
     fn summary_urls_resolve_to_loopback_without_dns_and_reject_remote_hosts() {

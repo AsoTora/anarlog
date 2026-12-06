@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use anlg_local_model::{LocalModel, SoniqoModel};
+use anlg_local_model::{LocalModel, SoniqoModel, WhisperModel};
 use anlg_model_downloader::{DownloadStatus, ModelDownloadManager, ModelDownloaderRuntime};
 use desktop_runtime::{CancellationToken, Result, ServiceError};
 use tokio::process::{Child, Command};
@@ -46,6 +46,7 @@ pub struct ModelService {
     runtime: Arc<DownloadRuntime>,
     resources: EngineResources,
     running: tokio::sync::Mutex<[Option<RunningModel>; 2]>,
+    whisper: tokio::sync::Mutex<Option<WhisperServer>>,
     capture_active: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
@@ -53,6 +54,17 @@ struct RunningModel {
     model: LocalModel,
     url: String,
     child: Option<Child>,
+}
+
+struct WhisperServer {
+    url: String,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for WhisperServer {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -77,6 +89,7 @@ impl ModelService {
             runtime,
             resources,
             running: tokio::sync::Mutex::new([None, None]),
+            whisper: tokio::sync::Mutex::new(None),
             capture_active: Arc::new(|| false),
         }
     }
@@ -90,7 +103,10 @@ impl ModelService {
     }
 
     pub fn is_in_process_busy(&self, model: &LocalModel) -> bool {
-        matches!(model, LocalModel::Soniqo(_) | LocalModel::AppleSpeech(_))
+        matches!(
+            model,
+            LocalModel::Soniqo(_) | LocalModel::AppleSpeech(_) | LocalModel::Whisper(_)
+        )
             && (self.capture_active)()
     }
 
@@ -99,6 +115,7 @@ impl ModelService {
             return vec![
                 LocalModel::Soniqo(SoniqoModel::ParakeetStreaming),
                 LocalModel::Soniqo(SoniqoModel::ParakeetBatch),
+                LocalModel::Whisper(WhisperModel::QuantizedBase),
             ];
         }
         anlg_local_stt_core::SUPPORTED_MODELS
@@ -158,7 +175,7 @@ impl ModelService {
     fn ensure_available(&self, model: &LocalModel) -> Result<()> {
         match self.unavailable(model) {
             Some(UNAVAILABLE_ON_PLATFORM) => Err(failure(
-                "This model requires Apple Silicon; choose a cloud transcription provider on this platform",
+                "This model requires Apple Silicon.",
             )),
             Some(_) => Err(failure(format!(
                 "{} is not available in this build of Anarlog; choose another model or provider",
@@ -222,6 +239,8 @@ impl ModelService {
                 .await
                 .map_err(failure)?,
         };
+        let whisper_running = matches!(model, LocalModel::Whisper(_))
+            && self.whisper.lock().await.as_ref().is_some_and(|server| !server.task.is_finished());
         let mut running = self.running.lock().await;
         let running = &mut running[model_slot(&model)];
         if let Some(current) = running.as_mut()
@@ -231,7 +250,7 @@ impl ModelService {
             *running = None;
         }
         Ok(ModelState {
-            running: running.as_ref().is_some_and(|r| r.model == model),
+            running: whisper_running || running.as_ref().is_some_and(|r| r.model == model),
             in_use: self.is_in_process_busy(&model),
             progress: native_progress.or(self
                 .runtime
@@ -248,7 +267,7 @@ impl ModelService {
 
     pub async fn download(&self, model: LocalModel) -> Result<()> {
         if crate::local_only::ENABLED && !Self::registry().contains(&model) {
-            return Err(failure("This build only downloads Soniqo models."));
+            return Err(failure("Choose a model from Manage local models."));
         }
         self.ensure_available(&model)?;
         match model {
@@ -357,6 +376,9 @@ impl ModelService {
             return Err(failure(
                 "Download the model in Manage local models before starting it",
             ));
+        }
+        if crate::local_only::ENABLED && matches!(model, LocalModel::Whisper(_)) {
+            return self.start_whisper(&model, &cancel).await;
         }
         let mut running = self.running.lock().await;
         let running = &mut running[model_slot(&model)];
@@ -478,6 +500,7 @@ impl ModelService {
     }
 
     pub async fn stop(&self) -> Result<()> {
+        self.whisper.lock().await.take();
         let mut running = self.running.lock().await;
         let mut errors = Vec::new();
         for current in running.iter_mut() {
@@ -493,7 +516,38 @@ impl ModelService {
     }
 
     pub async fn stop_kind(&self, model: &LocalModel) -> Result<()> {
+        if crate::local_only::ENABLED && matches!(model, LocalModel::Whisper(_)) {
+            self.whisper.lock().await.take();
+            return Ok(());
+        }
         stop_running(&mut self.running.lock().await[model_slot(model)]).await
+    }
+
+    async fn start_whisper(&self, model: &LocalModel, cancel: &CancellationToken) -> Result<String> {
+        if model.cli_name() != crate::local_only::WHISPER_MODEL {
+            return Err(failure("Choose Whisper Base in Manage local models."));
+        }
+        let mut current = self.whisper.lock().await;
+        if cancel.is_cancelled() {
+            return Err(ServiceError::Cancelled);
+        }
+        if let Some(server) = current.as_ref().filter(|server| !server.task.is_finished()) {
+            return Ok(server.url.clone());
+        }
+        let router = anlg_transcribe_whisper_local::TranscribeService::builder()
+            .model_path(model.install_path(&self.runtime.directory))
+            .build()
+            .into_router(|message| async move { (axum::http::StatusCode::INTERNAL_SERVER_ERROR, message) });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.map_err(failure)?;
+        let address = listener.local_addr().map_err(failure)?;
+        let task = tokio::spawn(async move {
+            if let Err(error) = axum::serve(listener, router).await {
+                tracing::warn!(%error, "Whisper server stopped");
+            }
+        });
+        let url = format!("http://{address}/v1");
+        *current = Some(WhisperServer { url: url.clone(), task });
+        Ok(url)
     }
 }
 

@@ -150,16 +150,20 @@ impl OnboardingView {
                         && matches!(this.current, Step::Permissions | Step::Calendar)
                     {
                         this.refresh_permissions(cx);
-                        this.refresh_calendars(cx);
+                        if !crate::local_only::ENABLED {
+                            this.refresh_calendars(cx);
+                        }
                     }
                 }));
-            this.account_id = this.account();
-            this.state.signed_in = this.account_id.is_some();
-            this.sync_trial_hold(cx);
-            this.watch_identity(cx);
-            this._usage_watch = Some(this.watch_usage(cx));
+            if !crate::local_only::ENABLED {
+                this.account_id = this.account();
+                this.state.signed_in = this.account_id.is_some();
+                this.sync_trial_hold(cx);
+                this.watch_identity(cx);
+                this._usage_watch = Some(this.watch_usage(cx));
+                this.refresh_calendars(cx);
+            }
             this.refresh_permissions(cx);
-            this.refresh_calendars(cx);
             this.after_change(cx);
         } else {
             this.preview(cx);
@@ -261,11 +265,16 @@ impl OnboardingView {
     }
 
     fn go_to(&mut self, step: Step, cx: &mut Context<Self>) {
+        if crate::local_only::ENABLED && !self.steps.contains(&step) {
+            return;
+        }
         if self.current != step {
             self.trial_generation += 1;
         }
         self.current = step;
-        self.sync_trial_hold(cx);
+        if !crate::local_only::ENABLED {
+            self.sync_trial_hold(cx);
+        }
         if self.live {
             Self::track_step_event("onboarding_step_viewed", step);
         }
@@ -305,7 +314,11 @@ impl OnboardingView {
             self.advance(cx);
             return;
         }
-        if self.current == Step::Login && self.state.signed_in && self.state.trial.is_none() {
+        if !crate::local_only::ENABLED
+            && self.current == Step::Login
+            && self.state.signed_in
+            && self.state.trial.is_none()
+        {
             self.start_trial(cx);
         }
     }

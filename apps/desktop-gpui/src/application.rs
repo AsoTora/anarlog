@@ -541,12 +541,14 @@ impl ApplicationView {
                     cx.set_global(services.clone());
                     cx.set_global(ai);
                     cx.set_global(native.providers.clone());
-                    this.subscriptions
-                        .push(crate::product::providers::configure_when_paid(
-                            native.providers.clone(),
-                            crate::product::processing::os_in_eu(),
-                            cx,
-                        ));
+                    if !crate::local_only::ENABLED {
+                        this.subscriptions
+                            .push(crate::product::providers::configure_when_paid(
+                                native.providers.clone(),
+                                crate::product::processing::os_in_eu(),
+                                cx,
+                            ));
+                    }
                     if let Some(dictation) = &this.dictation {
                         let voice = dictation.read(cx).voice(native.providers.clone());
                         cx.set_global(voice);
@@ -596,8 +598,8 @@ impl ApplicationView {
                     this.start_lifecycle(cx);
                     if !crate::local_only::ENABLED {
                         this.watch_updates(cx);
-                        this.open_onboarding_if_needed(cx);
                     }
+                    this.open_onboarding_if_needed(cx);
                     if let Some(error) = recovery_error {
                         this.status(
                             &format!("Interrupted recording recovery failed: {error}"),
@@ -1836,8 +1838,7 @@ impl ApplicationView {
         if crate::local_only::ENABLED
             && matches!(
                 &route,
-                ProductRoute::Onboarding
-                    | ProductRoute::Account
+                ProductRoute::Account
                     | ProductRoute::Billing
                     | ProductRoute::CloudSync
                     | ProductRoute::Share(_)

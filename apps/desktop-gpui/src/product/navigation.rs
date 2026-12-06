@@ -50,6 +50,7 @@ pub const PAGES: &[Page] = &[
         ],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "account",
         "App",
@@ -63,6 +64,7 @@ pub const PAGES: &[Page] = &[
         ],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "billing",
         "App",
@@ -71,6 +73,7 @@ pub const PAGES: &[Page] = &[
         &["Your plan", "Manage billing", "Add payment method"],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "referrals",
         "App",
@@ -79,6 +82,7 @@ pub const PAGES: &[Page] = &[
         &["Free months earned"],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "insights",
         "App",
@@ -88,6 +92,7 @@ pub const PAGES: &[Page] = &[
         false,
     ),
     // Shipping unlocks Teams once the account already belongs to a workspace.
+    #[cfg(test)]
     page_entry(
         "team",
         "App",
@@ -96,6 +101,7 @@ pub const PAGES: &[Page] = &[
         &["Members", "Join automatically with a work email"],
         true,
     ),
+    #[cfg(test)]
     page_entry(
         "sync",
         "App",
@@ -155,6 +161,7 @@ pub const PAGES: &[Page] = &[
         &["Configure Providers", "API Key"],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "dictation",
         "AI",
@@ -178,6 +185,7 @@ pub const PAGES: &[Page] = &[
         &["Configure Providers", "API Key"],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "dictionary",
         "AI",
@@ -217,6 +225,7 @@ pub const PAGES: &[Page] = &[
         &[],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "calendar",
         "Workspace",
@@ -225,6 +234,7 @@ pub const PAGES: &[Page] = &[
         &[],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "contacts",
         "Workspace",
@@ -233,6 +243,7 @@ pub const PAGES: &[Page] = &[
         &[],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "templates",
         "Workspace",
@@ -241,6 +252,7 @@ pub const PAGES: &[Page] = &[
         &[],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "automations",
         "Workspace",
@@ -257,6 +269,7 @@ pub const PAGES: &[Page] = &[
         &[],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "crm",
         "Data",
@@ -270,11 +283,7 @@ pub const PAGES: &[Page] = &[
         "Advanced",
         "Privacy",
         "product/ShieldCheckIcon.svg",
-        &[
-            "Lock app",
-            "Share usage data",
-            "Send sanitized crash and error reports to help improve Anarlog.",
-        ],
+        &["Lock app"],
         false,
     ),
     page_entry(
@@ -285,6 +294,7 @@ pub const PAGES: &[Page] = &[
         &["Microphone", "System audio", "Accessibility", "Calendar"],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "developers",
         "Advanced",
@@ -301,6 +311,7 @@ pub const PAGES: &[Page] = &[
         ],
         false,
     ),
+    #[cfg(test)]
     page_entry(
         "changelog",
         "Advanced",

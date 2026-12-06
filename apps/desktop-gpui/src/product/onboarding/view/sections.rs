@@ -1493,45 +1493,57 @@ impl Render for OnboardingView {
                 cx,
                 |this, colors, cx| this.permissions(colors, cx),
             ),
-            self.section(
-                Step::Login,
-                Heading {
-                    title: "Create account",
-                    completed: login_completed_title(
-                        self.state.signed_in,
-                        self.state.skipped_login,
-                    ),
-                    description: None,
-                    skippable: true,
-                },
-                &colors,
-                cx,
-                |this, colors, cx| this.login(colors, cx),
-            ),
-            self.section(
-                Step::Calendar,
-                Heading {
-                    title: "Connect calendar",
-                    completed: "Calendar connected",
-                    description: Some(calendar_description.into_any_element()),
-                    skippable: true,
-                },
-                &colors,
-                cx,
-                |this, colors, cx| this.calendar(colors, cx),
-            ),
-            self.section(
-                Step::Imports,
-                Heading {
-                    title: "Bring your meeting history",
-                    completed: "Meeting history imported",
-                    description: Some(imports_description.into_any_element()),
-                    skippable: true,
-                },
-                &colors,
-                cx,
-                |this, colors, cx| this.imports(colors, window, cx),
-            ),
+            if crate::local_only::ENABLED {
+                None
+            } else {
+                self.section(
+                    Step::Login,
+                    Heading {
+                        title: "Create account",
+                        completed: login_completed_title(
+                            self.state.signed_in,
+                            self.state.skipped_login,
+                        ),
+                        description: None,
+                        skippable: true,
+                    },
+                    &colors,
+                    cx,
+                    |this, colors, cx| this.login(colors, cx),
+                )
+            },
+            if crate::local_only::ENABLED {
+                None
+            } else {
+                self.section(
+                    Step::Calendar,
+                    Heading {
+                        title: "Connect calendar",
+                        completed: "Calendar connected",
+                        description: Some(calendar_description.into_any_element()),
+                        skippable: true,
+                    },
+                    &colors,
+                    cx,
+                    |this, colors, cx| this.calendar(colors, cx),
+                )
+            },
+            if crate::local_only::ENABLED {
+                None
+            } else {
+                self.section(
+                    Step::Imports,
+                    Heading {
+                        title: "Bring your meeting history",
+                        completed: "Meeting history imported",
+                        description: Some(imports_description.into_any_element()),
+                        skippable: true,
+                    },
+                    &colors,
+                    cx,
+                    |this, colors, cx| this.imports(colors, window, cx),
+                )
+            },
             self.section(
                 Step::Final,
                 Heading {
@@ -1619,6 +1631,6 @@ impl Render for OnboardingView {
                     .pb_16()
                     .children(sections.into_iter().flatten()),
             )
-            .child(self.usage_sharing(&colors, cx))
+            .when(!crate::local_only::ENABLED, |view| { view.child(self.usage_sharing(&colors, cx)) })
     }
 }

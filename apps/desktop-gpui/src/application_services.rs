@@ -354,6 +354,7 @@ impl NativeServices {
                                         model,
                                         anlg_local_model::LocalModel::Soniqo(_)
                                             | anlg_local_model::LocalModel::AppleSpeech(_)
+                                            | anlg_local_model::LocalModel::Whisper(_)
                                     ) && models
                                         .state(model.clone())
                                         .await

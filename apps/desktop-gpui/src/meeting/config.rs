@@ -217,6 +217,16 @@ impl ProviderServices {
                     .await?;
                     (model.into(), endpoint)
                 }
+                ProviderKind::Stt if provider == crate::local_only::WHISPER_PROVIDER => {
+                    let model = crate::local_only::WHISPER_MODEL;
+                    let endpoint = (self.local)(LocalRequest {
+                        model: model.into(),
+                        file: None,
+                        batch,
+                    })
+                    .await?;
+                    (model.into(), endpoint)
+                }
                 ProviderKind::Llm if crate::local_only::llm_provider(&provider) => {
                     let base = config["base_url"].as_str().unwrap_or_default().trim();
                     let base = if base.is_empty() {
@@ -374,6 +384,7 @@ impl ProviderServices {
             languages,
             onboarding: false,
             transcription_mode: if connection.provider == "local_file"
+                || connection.provider == crate::local_only::WHISPER_PROVIDER
                 || connection.model == "local-file"
             {
                 TranscriptionMode::Batch
@@ -483,6 +494,13 @@ pub(crate) fn is_local(provider: &str, model: &str) -> bool {
 }
 
 pub(crate) fn batch_provider(provider: &str, model: &str) -> Result<BatchProvider> {
+    if crate::local_only::ENABLED {
+        return match provider {
+            crate::local_only::STT_PROVIDER => Ok(BatchProvider::Soniqo),
+            crate::local_only::WHISPER_PROVIDER => Ok(BatchProvider::WhisperLocal),
+            _ => Err(failure("Choose an on-device transcription provider.")),
+        };
+    }
     if provider == "local_file" || model == "local-file" {
         return Ok(BatchProvider::WhisperLocal);
     }

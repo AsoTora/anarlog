@@ -28,6 +28,19 @@ pub enum Surface {
 }
 
 impl Surface {
+    pub fn available_on_desktop(self) -> bool {
+        !crate::local_only::ENABLED
+            || matches!(
+                self,
+                Self::Permissions
+                    | Self::Imports
+                    | Self::Exports
+                    | Self::Models
+                    | Self::Onboarding
+                    | Self::Storage
+            )
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Permissions => "Permissions",

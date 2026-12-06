@@ -325,16 +325,15 @@ pub fn decode(rows: &[Value]) -> Result<Snapshot> {
         );
     }
     if crate::local_only::ENABLED {
+        let (stt_provider, stt_model) =
+            crate::local_only::stt_selection(snapshot["current_stt_provider"].value.as_str());
         let local_provider = snapshot["current_llm_provider"]
             .value
             .as_str()
             .is_some_and(crate::local_only::llm_provider);
         for (key, value) in [
-            (
-                "current_stt_provider",
-                json!(crate::local_only::STT_PROVIDER),
-            ),
-            ("current_stt_model", json!(crate::local_only::LIVE_MODEL)),
+            ("current_stt_provider", json!(stt_provider)),
+            ("current_stt_model", json!(stt_model)),
         ] {
             snapshot.get_mut(key).expect("defined setting").value = value;
         }

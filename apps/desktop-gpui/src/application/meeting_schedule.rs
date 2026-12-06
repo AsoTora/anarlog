@@ -161,6 +161,9 @@ fn now_iso() -> String {
 
 impl MeetingSchedule {
     fn flag(&self, key: &str, default: bool) -> bool {
+        if crate::local_only::ENABLED && key == "consent_auto_send_chat" {
+            return false;
+        }
         self.preferences
             .as_ref()
             .and_then(|snapshot| snapshot.get(key))
@@ -1083,7 +1086,7 @@ impl ApplicationView {
             self.capture_screens(session.clone(), apps.clone(), cx),
         ];
         self.schedule.capture = Some((session.clone(), tasks));
-        if self.schedule.flag("consent_auto_send_chat", false)
+        if !crate::local_only::ENABLED && self.schedule.flag("consent_auto_send_chat", false)
             && !self.schedule.disclosed.contains(&session)
         {
             self.schedule.disclosure = Some(self.post_disclosure(session, apps, cx));

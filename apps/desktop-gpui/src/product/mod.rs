@@ -310,6 +310,7 @@ impl ProductPane {
     }
 
     fn show_surface(&mut self, surface: Option<Surface>, cx: &mut Context<Self>) {
+        let surface = surface.filter(|surface| surface.available_on_desktop());
         if let Some(previous) = self.service.take() {
             previous.update(cx, |view, cx| view.suspend(cx));
         }
@@ -456,6 +457,9 @@ impl ProductPane {
     /// `useNotifyPlanRequired`: a six-second warning toast whose Upgrade opens checkout.
     /// Presses within 400 ms of the last one are ignored, like `PlanGate`.
     pub(crate) fn notify_plan_required(&mut self, cx: &mut Context<Self>) {
+        if crate::local_only::ENABLED {
+            return;
+        }
         const TOTAL: u64 = 6_000;
         const TICK: u64 = 100;
         let now = std::time::Instant::now();
@@ -826,7 +830,8 @@ impl ProductPane {
             return div().child(view);
         }
         let surface = self.service.as_ref().map(|view| view.read(cx).surface);
-        if matches!(surface, None | Some(Surface::Teams | Surface::CloudSync))
+        if !crate::local_only::ENABLED
+            && matches!(surface, None | Some(Surface::Teams | Surface::CloudSync))
             && let Some(page) = self.account_page(colors, cx)
         {
             return page;

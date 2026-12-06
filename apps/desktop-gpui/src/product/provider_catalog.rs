@@ -22,6 +22,48 @@ impl ProviderInfo {
     }
 }
 
+#[cfg(not(test))]
+pub const STT: &[ProviderInfo] = &[
+    on_device_stt(crate::local_only::STT_PROVIDER, "Soniqo Parakeet", "On device"),
+    on_device_stt(crate::local_only::WHISPER_PROVIDER, "Whisper", "After recording"),
+];
+
+#[cfg(not(test))]
+const fn on_device_stt(id: &'static str, name: &'static str, badge: &'static str) -> ProviderInfo {
+    ProviderInfo {
+        id,
+        name,
+        badge: Some(badge),
+        base_url: "",
+        needs_base_url: false,
+        needs_api_key: false,
+        subscription: false,
+        built_in: true,
+    }
+}
+
+#[cfg(not(test))]
+pub const LLM: &[ProviderInfo] = &[
+    local_llm("ollama", "Ollama", "http://127.0.0.1:11434/v1"),
+    local_llm("lmstudio", "LM Studio", "http://127.0.0.1:1234/v1"),
+    local_llm(crate::local_only::LLAMA_SERVER_PROVIDER, "llama-server", "http://127.0.0.1:8080/v1"),
+];
+
+#[cfg(not(test))]
+const fn local_llm(id: &'static str, name: &'static str, base_url: &'static str) -> ProviderInfo {
+    ProviderInfo {
+        id,
+        name,
+        badge: None,
+        base_url,
+        needs_base_url: false,
+        needs_api_key: false,
+        subscription: false,
+        built_in: false,
+    }
+}
+
+#[cfg(test)]
 pub const STT: &[ProviderInfo] = &[
     ProviderInfo {
         id: "anarlog",
@@ -425,6 +467,7 @@ pub const STT: &[ProviderInfo] = &[
     },
 ];
 
+#[cfg(test)]
 pub const LLM: &[ProviderInfo] = &[
     ProviderInfo {
         id: "anarlog",
@@ -774,10 +817,10 @@ pub const APPLE_FOUNDATION_MODEL: &str = "System Language Model";
 /// NVIDIA take a typed model identifier instead.
 pub fn stt_models(provider: &str) -> &'static [&'static str] {
     if crate::local_only::ENABLED {
-        return if provider == crate::local_only::STT_PROVIDER {
-            &[crate::local_only::LIVE_MODEL]
-        } else {
-            &[]
+        return match provider {
+            crate::local_only::STT_PROVIDER => &[crate::local_only::LIVE_MODEL],
+            crate::local_only::WHISPER_PROVIDER => &[crate::local_only::WHISPER_MODEL],
+            _ => &[],
         };
     }
     match provider {
@@ -880,6 +923,14 @@ pub fn stt_models(provider: &str) -> &'static [&'static str] {
 
 /// `displayModelId` (`settings/ai/stt/shared.tsx`): how the model menu names a model.
 pub fn stt_model_label(model: &str) -> &str {
+    if crate::local_only::ENABLED {
+        return match model {
+            crate::local_only::LIVE_MODEL => "Parakeet Streaming",
+            crate::local_only::BATCH_MODEL => "Parakeet Batch",
+            crate::local_only::WHISPER_MODEL => "Whisper Base",
+            _ => model,
+        };
+    }
     match model {
         "qwen3-asr-fast" => "Qwen3 ASR Fast",
         "qwen3-asr" => "Qwen3 ASR",
@@ -978,6 +1029,9 @@ pub fn stt_model_label(model: &str) -> &str {
 /// `getDefaultSttModel` (`stt/model-selection.ts`): the model a provider without a model list
 /// starts with.
 pub fn default_stt_model(provider: &str) -> Option<&'static str> {
+    if crate::local_only::ENABLED {
+        return stt_models(provider).first().copied();
+    }
     Some(match provider {
         "soniqo" => "soniqo-parakeet-streaming",
         "apple_speech" => "apple-speech",

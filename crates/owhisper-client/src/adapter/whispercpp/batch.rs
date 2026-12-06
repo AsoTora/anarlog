@@ -39,9 +39,12 @@ impl WhisperCppAdapter {
             .map_err(|e| Error::AudioProcessing(format!("failed to inspect file: {e}")))?
             .len();
 
-        let url = build_batch_url(api_base, params);
+        let url = build_batch_url(api_base, params)?;
 
-        let response = crate::http_client::build_reqwest_client()
+        let response = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?
             .post(url.as_str())
             .header("Content-Type", &content_type)
             .header("Accept", "text/event-stream")
@@ -134,8 +137,23 @@ fn audio_duration_secs(path: &Path) -> f64 {
     count / channels / sample_rate
 }
 
-fn build_batch_url(api_base: &str, params: &ListenParams) -> url::Url {
-    let mut url: url::Url = api_base.parse().expect("invalid api_base URL");
+fn build_batch_url(api_base: &str, params: &ListenParams) -> Result<url::Url, Error> {
+    let invalid = || Error::provider_configuration("whisper", "Whisper requires a loopback URL");
+    let mut url: url::Url = api_base.parse().map_err(|_| invalid())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(invalid());
+    }
+    match url.host() {
+        Some(url::Host::Ipv4(address)) if address.is_loopback() => {}
+        Some(url::Host::Ipv6(address)) if address.is_loopback() => {}
+        Some(url::Host::Domain(host)) if host.eq_ignore_ascii_case("localhost") => {
+            url.set_host(Some("127.0.0.1")).map_err(|_| invalid())?;
+        }
+        _ => return Err(invalid()),
+    }
 
     if !url.path().ends_with("/listen") {
         let path = url.path().trim_end_matches('/').to_string();
@@ -155,7 +173,7 @@ fn build_batch_url(api_base: &str, params: &ListenParams) -> url::Url {
         url.query_pairs_mut().append_pair("model", model);
     }
 
-    url
+    Ok(url)
 }
 
 struct SseParserState<S> {

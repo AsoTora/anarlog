@@ -64,7 +64,9 @@ impl ProviderServices {
             let services = services.clone();
             Box::pin(async move {
                 let settings = preferences(&services.runtime).await?;
-                if settings.text("current_llm_provider") == "apple_foundation" {
+                if !crate::local_only::ENABLED
+                    && settings.text("current_llm_provider") == "apple_foundation"
+                {
                     return Ok(
                         Arc::new(super::foundation::FoundationModel) as Arc<dyn ProviderAdapter>
                     );
@@ -72,12 +74,14 @@ impl ProviderServices {
                 let mut connection = services
                     .connection(&settings, ProviderKind::Llm, false)
                     .await?;
-                connection.api_key = super::subscription::resolve(
-                    &services,
-                    &connection.provider,
-                    connection.api_key,
-                )
-                .await?;
+                if !crate::local_only::ENABLED {
+                    connection.api_key = super::subscription::resolve(
+                        &services,
+                        &connection.provider,
+                        connection.api_key,
+                    )
+                    .await?;
+                }
                 Ok(Arc::new(HttpProvider::new(connection)?) as Arc<dyn ProviderAdapter>)
             })
         })
@@ -85,20 +89,21 @@ impl ProviderServices {
 }
 
 impl HttpProvider {
-    pub fn new(connection: Connection) -> Result<Self> {
-        if crate::local_only::ENABLED
-            && (!crate::local_only::llm_provider(&connection.provider)
-                || crate::local_only::loopback_url(&connection.base_url).is_none())
-        {
-            return Err(failure(
-                "Only loopback Ollama and LM Studio connections are supported.",
-            ));
-        }
-        let protocol = match connection.provider.as_str() {
-            "anthropic" | "claude" => Protocol::Anthropic,
-            "google_generative_ai" => Protocol::Google,
-            "openai" | "chatgpt" | "azure_openai" => Protocol::Responses,
-            _ => Protocol::OpenAi,
+    pub fn new(mut connection: Connection) -> Result<Self> {
+        let protocol = if crate::local_only::ENABLED {
+            let url = crate::local_only::loopback_url(&connection.base_url)
+                .filter(|_| crate::local_only::llm_provider(&connection.provider))
+                .ok_or_else(|| failure("Use Ollama, LM Studio, or llama-server on this Mac."))?;
+            connection.base_url = url.into();
+            connection.api_key.clear();
+            Protocol::OpenAi
+        } else {
+            match connection.provider.as_str() {
+                "anthropic" | "claude" => Protocol::Anthropic,
+                "google_generative_ai" => Protocol::Google,
+                "openai" | "chatgpt" | "azure_openai" => Protocol::Responses,
+                _ => Protocol::OpenAi,
+            }
         };
         let timeout = request_timeout(&connection.provider, &connection.base_url);
         Ok(Self {
@@ -1036,6 +1041,12 @@ pub(crate) fn openai_compat_endpoint(base_url: &str, endpoint: &str) -> Option<S
 }
 
 pub fn default_base(provider: &str) -> Option<String> {
+    if crate::local_only::ENABLED {
+        return crate::product::provider_catalog::LLM
+            .iter()
+            .find(|entry| entry.id == provider)
+            .map(|entry| entry.base_url.to_owned());
+    }
     Some(
         match provider {
             "anthropic" | "claude" => "https://api.anthropic.com/v1",

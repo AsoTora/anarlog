@@ -39,19 +39,21 @@ impl SurfaceView {
         scope: Scope,
         cx: &mut Context<Self>,
     ) -> Self {
-        let account_cloud = calls::installed(cx);
-        let (mounted, subscriptions) = if surface == Surface::Teams
+        let account_cloud = (!crate::local_only::ENABLED).then(|| calls::installed(cx)).flatten();
+        let (mounted, subscriptions) = if !crate::local_only::ENABLED
+            && surface == Surface::Teams
             && let Some(calls) = account_cloud.clone()
         {
             let view = cx.new(|cx| TeamsView::new(calls, cx));
             let subscriptions =
                 vec![cx.subscribe(&view, |_, _, _: &PlanRequired, cx| cx.emit(PlanRequired))];
             (Mounted::Teams(view), subscriptions)
-        } else if surface == Surface::CloudSync
+        } else if !crate::local_only::ENABLED
+            && surface == Surface::CloudSync
             && let Some(calls) = account_cloud
         {
             (Mounted::Sync(cx.new(|cx| SyncView::new(calls, cx))), vec![])
-        } else if matches!(
+        } else if !crate::local_only::ENABLED && matches!(
             surface,
             Surface::Account
                 | Surface::Billing
@@ -68,7 +70,7 @@ impl SurfaceView {
                 cx.subscribe(&view, |_, _, scope: &Scope, cx| cx.emit(scope.clone())),
             ];
             (Mounted::Cloud(view), subscriptions)
-        } else if surface == Surface::Developers {
+        } else if !crate::local_only::ENABLED && surface == Surface::Developers {
             let view = cx.new(DevelopersView::new);
             let subscriptions = vec![cx.subscribe(&view, |_, _, _: &super::PlanRequired, cx| {
                 cx.emit(super::PlanRequired)

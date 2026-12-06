@@ -3511,7 +3511,7 @@ impl NoteView {
     }
 
     fn meeting_button(&self, colors: Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.meeting_over() {
+        if !crate::local_only::ENABLED && self.meeting_over() {
             let popover = self
                 .share
                 .as_ref()

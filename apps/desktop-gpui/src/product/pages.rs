@@ -1674,7 +1674,7 @@ impl PreferencesView {
                             cx,
                         ))
                     })
-                    .when(!windows, |view| {
+                    .when(!crate::local_only::ENABLED && !windows, |view| {
                         view.child(self.switch_row(
                             "consent_auto_send_chat",
                             i18n::t_resolved("Post recording disclosure in meeting chat", cx),
@@ -1683,7 +1683,9 @@ impl PreferencesView {
                             &colors,
                             cx,
                         ))
-                        .child(self.switch_row(
+                    })
+                    .when(!windows, |view| {
+                        view.child(self.switch_row(
                             "capture_meeting_chat",
                             i18n::t_resolved("Capture meeting chat in Memos", cx),
                             None,

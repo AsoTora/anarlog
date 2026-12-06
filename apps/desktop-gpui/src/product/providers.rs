@@ -349,9 +349,12 @@ fn needs_keyring_check(kind: ProviderKind, provider: &str, base: &str) -> bool {
 impl Snapshot {
     fn choice(&self, key: &str) -> String {
         if crate::local_only::ENABLED {
+            let (stt_provider, stt_model) = crate::local_only::stt_selection(
+                self.parsed.get("current_stt_provider").and_then(Value::as_str),
+            );
             match key {
-                "current_stt_provider" => return crate::local_only::STT_PROVIDER.into(),
-                "current_stt_model" => return crate::local_only::LIVE_MODEL.into(),
+                "current_stt_provider" => return stt_provider.into(),
+                "current_stt_model" => return stt_model.into(),
                 "current_llm_provider" | "current_llm_model"
                     if !self
                         .parsed
@@ -571,26 +574,6 @@ pub(super) fn provider_logo(info: &ProviderInfo, size: f32, colors: &Theme) -> g
 }
 
 fn catalog(kind: ProviderKind) -> &'static [ProviderInfo] {
-    if crate::local_only::ENABLED {
-        static STT: std::sync::OnceLock<Vec<ProviderInfo>> = std::sync::OnceLock::new();
-        static LLM: std::sync::OnceLock<Vec<ProviderInfo>> = std::sync::OnceLock::new();
-        return match kind {
-            ProviderKind::Stt => STT.get_or_init(|| {
-                provider_catalog::STT
-                    .iter()
-                    .copied()
-                    .filter(|provider| provider.id == crate::local_only::STT_PROVIDER)
-                    .collect()
-            }),
-            ProviderKind::Llm => LLM.get_or_init(|| {
-                provider_catalog::LLM
-                    .iter()
-                    .copied()
-                    .filter(|provider| crate::local_only::llm_provider(provider.id))
-                    .collect()
-            }),
-        };
-    }
     match kind {
         ProviderKind::Stt => provider_catalog::STT,
         ProviderKind::Llm => provider_catalog::LLM,
@@ -604,7 +587,8 @@ fn folded(kind: ProviderKind, id: &str) -> bool {
 }
 
 fn is_local_stt_provider(kind: ProviderKind, provider: &str) -> bool {
-    kind == ProviderKind::Stt && matches!(provider, "soniqo" | "apple_speech")
+    kind == ProviderKind::Stt
+        && matches!(provider, "soniqo" | "apple_speech" | crate::local_only::WHISPER_PROVIDER)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1281,7 +1265,7 @@ impl ProviderView {
             };
         }
         match (kind, provider.id) {
-            (ProviderKind::Stt, "soniqo") => match &self.on_device {
+            (ProviderKind::Stt, "soniqo" | crate::local_only::WHISPER_PROVIDER) => match &self.on_device {
                 Some(status) if status.soniqo_available => None,
                 Some(_) => Some("Requires Apple Silicon.".into()),
                 None => Some("Checking on-device availability…".into()),
