@@ -17,7 +17,7 @@ if (
 export default {
   tests: "tests/**/*.e2e.mjs",
   workers: 1,
-  timeout: 75_000,
+  timeout: process.env.ANARLOG_E2E_OLLAMA_URL ? 120_000 : 75_000,
   targets: [
     {
       name: "mac",

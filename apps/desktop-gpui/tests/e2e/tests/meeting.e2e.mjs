@@ -8,10 +8,80 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 
 const directory = process.env.ANARLOG_E2E_DIR;
+const appPath = process.env.ANARLOG_APP_PATH;
+const ollamaUrl = process.env.ANARLOG_E2E_OLLAMA_URL;
+const ollamaModel = process.env.ANARLOG_E2E_OLLAMA_MODEL;
 const fixtureTitle = "Desktop export check";
 const spokenText =
   "We will ship on Friday. The team reviewed the plan and agreed to test the release on a separate machine before publishing it. The next step is to confirm the export and check that all decisions appear in the meeting notes.";
 const summary = "Release planned for Friday";
+
+function profilePid() {
+  const executable = join(appPath, "Contents", "MacOS", "anarlog");
+  const profile = join(directory, "profile");
+  const processes = execFileSync("/bin/ps", ["-axo", "pid=,command="], {
+    encoding: "utf8",
+  });
+  const matches = processes
+    .split("\n")
+    .map((line) => line.match(/^\s*(\d+)\s+(.+)$/))
+    .filter(
+      (match) =>
+        match?.[2].startsWith(`${executable} `) &&
+        match[2].includes(`--profile ${profile}`),
+    );
+  assert.equal(
+    matches.length,
+    1,
+    "Expected one Anarlog process for the isolated profile",
+  );
+  return matches[0][1];
+}
+
+function monitorSockets(label, summaryServer) {
+  const pid = profilePid();
+  const rows = new Set();
+  let header;
+  let sampleError;
+  const sample = () => {
+    try {
+      const output = execFileSync(
+        "/usr/sbin/lsof",
+        ["-a", "-i", "-P", "-n", "-p", pid],
+        {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      );
+      const [columns, ...sockets] = output.trimEnd().split("\n");
+      if (columns) header = columns;
+      for (const socket of sockets) rows.add(socket);
+    } catch (error) {
+      if (error.status !== 1 || error.stdout || error.stderr)
+        sampleError = error;
+    }
+  };
+  sample();
+  const timer = setInterval(sample, 150);
+  return () => {
+    clearInterval(timer);
+    sample();
+    if (sampleError) throw sampleError;
+    console.log(`${label} — lsof -a -i -P -n -p ${pid}`);
+    console.log(header ? [header, ...rows].join("\n") : "No internet sockets.");
+    if (!summaryServer) {
+      assert.equal(rows.size, 0, "Recording opened an internet socket");
+      return;
+    }
+    assert.ok(rows.size > 0, "The summary server connection was not observed");
+    for (const row of rows) {
+      const connection = row.match(/\bTCP\s+(\S+)/)?.[1];
+      const [source, destination] = connection?.split("->") ?? [];
+      assert.match(source ?? "", /^(127\.0\.0\.1|\[::1\]):\d+$/);
+      assert.equal(destination, summaryServer.host);
+    }
+  };
+}
 
 function quoted(value) {
   return `'${value.replaceAll("'", "''")}'`;
@@ -104,7 +174,13 @@ test("generates a summary and exports it with the transcript to a chosen folder"
   const chosenFolder = join(directory, "chosen-exports");
   await mkdir(defaultFolder, { recursive: true });
   await mkdir(chosenFolder, { recursive: true });
-  const { server, requests, url } = await startSummaryProvider();
+  const realOllama = Boolean(ollamaUrl && ollamaModel);
+  const { server, requests, url } = realOllama
+    ? { url: ollamaUrl }
+    : await startSummaryProvider();
+  const summaryServer = new URL(url);
+  assert.ok(["127.0.0.1", "[::1]"].includes(summaryServer.hostname));
+  assert.ok(summaryServer.port, "Set an explicit port for the summary server");
   try {
     await openProfile(
       app,
@@ -112,7 +188,7 @@ test("generates a summary and exports it with the transcript to a chosen folder"
       {
         "ai_provider:llm:ollama": { base_url: url },
         current_llm_provider: "ollama",
-        current_llm_model: "desktop-test-model",
+        current_llm_model: realOllama ? ollamaModel : "desktop-test-model",
         export_directory: defaultFolder,
         export_format: "md",
         export_include_summary: true,
@@ -121,13 +197,25 @@ test("generates a summary and exports it with the transcript to a chosen folder"
       transcriptFixture(),
     );
     await screen.getByRole("button", /^Desktop export check,/).tap();
-    await screen.getByRole("button", "Generate summary").tap();
-    await expect(screen.getByText(summary).first()).toBeVisible({
-      timeout: 15_000,
-    });
-    assert.ok(
-      requests.some((body) => body.includes("We will ship on Friday.")),
+    const finishNetworkCheck = monitorSockets(
+      "Summary network sockets",
+      summaryServer,
     );
+    try {
+      await screen.getByRole("button", "Generate summary").tap();
+      await expect(
+        screen.getByText(realOllama ? /Friday/i : summary).first(),
+      ).toBeVisible({
+        timeout: realOllama ? 60_000 : 15_000,
+      });
+    } finally {
+      finishNetworkCheck();
+    }
+    if (requests) {
+      assert.ok(
+        requests.some((body) => body.includes("We will ship on Friday.")),
+      );
+    }
 
     const dialog = await openExport(screen);
     await dialog.getByRole("button", "Choose folder").tap();
@@ -143,7 +231,10 @@ test("generates a summary and exports it with the transcript to a chosen folder"
     assert.equal(files.length, 1);
     assert.match(files[0], /\.md$/);
     const contents = await readFile(join(chosenFolder, files[0]), "utf8");
-    assert.match(contents, /Release planned for Friday/);
+    assert.match(
+      contents,
+      realOllama ? /Friday/i : /Release planned for Friday/,
+    );
     assert.match(contents, /We will ship on Friday\./);
     assert.deepEqual(await readdir(defaultFolder), []);
     const savedFolder = execFileSync(
@@ -156,7 +247,7 @@ test("generates a summary and exports it with the transcript to a chosen folder"
     );
     assert.equal(JSON.parse(savedFolder), defaultFolder);
   } finally {
-    server.close();
+    server?.close();
   }
 });
 
@@ -176,6 +267,7 @@ test("shows live transcript text before recording stops", async ({
   const stop = screen.getByRole("button", "Stop", { exact: true });
   await expect(stop).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole("tab", "Transcript")).toBeSelected();
+  const finishNetworkCheck = monitorSockets("Recording network sockets");
   const playback = execFile("/usr/bin/afplay", [audio]);
   try {
     await expect(
@@ -186,6 +278,10 @@ test("shows live transcript text before recording stops", async ({
     await expect(screen.getByRole("tab", "Memos")).toBeSelected();
   } finally {
     playback.kill();
-    await stop.tap();
+    try {
+      finishNetworkCheck();
+    } finally {
+      await stop.tap();
+    }
   }
 });

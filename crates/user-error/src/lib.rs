@@ -27,7 +27,9 @@ const USER_ERROR_MARKERS: &[&str] = &[
 
 pub fn is_user_error_text(text: &str) -> bool {
     let text = text.to_lowercase();
-    USER_ERROR_MARKERS.iter().any(|marker| text.contains(marker))
+    USER_ERROR_MARKERS
+        .iter()
+        .any(|marker| text.contains(marker))
 }
 
 #[cfg(test)]

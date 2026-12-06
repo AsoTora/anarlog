@@ -10,4 +10,4 @@ npm ci --ignore-scripts
 npm test
 ```
 
-The export test uses a local test endpoint for the summary and writes the export to the test directory. Use `npm test -- --grep 'generates a summary'` to run it without a speech model.
+The export test uses a local test endpoint by default. To test a real Ollama model, set `ANARLOG_E2E_OLLAMA_URL` to a loopback URL with an explicit port and `/v1`, and set `ANARLOG_E2E_OLLAMA_MODEL` to an installed model. The suite prints and checks the app's `lsof` output during recording and summarization. Use `npm test -- --grep 'generates a summary'` to check export without a speech model.

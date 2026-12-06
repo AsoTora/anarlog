@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 120
     env:
       ANARLOG_CHANNEL: stable
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
       CARGO_PROFILE_RELEASE_OPT_LEVEL: s
@@ -38,6 +40,10 @@ jobs:
           export APP_VERSION="$(jq -er .version ../../release-version.json)"
           cargo fmt --check
           cargo build --locked --release --bin desktop-gpui -j 4
+          if strings -a target/release/desktop-gpui | grep -ioE 'posthog|(^|[^[:alnum:]])sentry([^[:alnum:]]|$)|sentry[-_]core'; then
+            echo 'Unexpected analytics or crash reporting code in the desktop binary.' >&2
+            exit 1
+          fi
           python3 packaging/bundle_local_mac.py --binary target/release/desktop-gpui \
             --version "$APP_VERSION" --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/anarlog-package"
           "$RUNNER_TEMP/anarlog-package/Anarlog.app/Contents/MacOS/anarlog" --help
