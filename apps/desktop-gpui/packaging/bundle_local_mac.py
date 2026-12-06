@@ -27,6 +27,10 @@ def main():
     resources = contents / "Resources"
     resources.mkdir()
     shutil.copy(PACKAGING / "resources/stable/AppIcon.icns", resources / "AppIcon.icns")
+    (resources / "icons").mkdir()
+    for source, destination in config["bundle"]["resources"].items():
+        if destination.startswith("icons/") and destination.endswith(".icns"):
+            shutil.copy(PACKAGING / source, resources / destination)
     shutil.copytree(
         PACKAGING / "resources/notification-icons",
         resources / "notification-icons",

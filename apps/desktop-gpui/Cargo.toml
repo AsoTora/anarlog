@@ -12,7 +12,6 @@ members = [".", "runtime"]
 [workspace.dependencies]
 anlg-agent-access = { path = "../../crates/agent-access", package = "agent-access" }
 anlg-am = { path = "../../crates/am", package = "am" }
-anlg-analytics = { path = "../../crates/analytics", package = "analytics" }
 anlg-api-client = { path = "../../crates/api-client", package = "api-client" }
 anlg-apple-calendar = { path = "../../crates/apple-calendar", package = "apple-calendar" }
 anlg-attachment-sync-core = { path = "../../crates/attachment-sync-core", package = "attachment-sync-core" }
@@ -73,12 +72,10 @@ objc2 = "0.6"
 objc2-av-foundation = "0.3.2"
 owhisper-client = { path = "../../crates/owhisper-client", package = "owhisper-client" }
 owhisper-interface = { path = "../../crates/owhisper-interface", package = "owhisper-interface" }
-posthog-rs = "0.5"
 ractor = "0.15.10"
 regex = "1.12"
 reqwest = "0.13"
 rodio = { version = "0.22", features = ["tracing"] }
-sentry = "=0.42.0"
 serde = "1"
 serde_json = "1"
 serde_qs = "1"
@@ -106,7 +103,6 @@ debug = false
 [dependencies]
 anlg-agent-access = { workspace = true }
 anlg-am = { workspace = true }
-anlg-analytics = { workspace = true }
 anlg-api-client = { workspace = true }
 anlg-attachment-sync-core = { workspace = true }
 anlg-audio = { workspace = true }
@@ -179,7 +175,6 @@ regex = { workspace = true }
 reqwest = { workspace = true, features = ["json", "stream", "form"] }
 rfd = { version = "=0.16.0", default-features = false, features = ["xdg-portal", "wayland", "async-std"] }
 rodio = { workspace = true }
-sentry = { workspace = true, features = ["tracing"] }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
