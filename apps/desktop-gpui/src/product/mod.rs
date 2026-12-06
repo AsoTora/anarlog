@@ -2,7 +2,7 @@ pub mod account;
 mod account_view;
 pub mod assets;
 pub mod cloud;
-mod controls;
+pub(crate) mod controls;
 pub mod crm;
 mod dictation_shortcut;
 mod insights;

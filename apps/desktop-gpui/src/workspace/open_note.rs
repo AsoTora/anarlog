@@ -50,7 +50,7 @@ use crate::{
     },
     meeting::{
         MeetingServices,
-        live::{LiveState, SessionMode},
+        live::{CaptureMode, LiveState, SessionMode},
         player_view::PlayerView,
         upload::{self, Job, UploadEvent, Uploads},
         widgets::{dancing_sticks, spinner},
@@ -198,6 +198,7 @@ pub struct NoteView {
     newer_session: Option<(Arc<OpenSession>, Arc<OpenSession>)>,
     /// The open session's live capture mode.
     mode: SessionMode,
+    capture_mode: CaptureMode,
     /// Saved audio for the open session, which enables the transcript tab and its player.
     audio: Option<PathBuf>,
     /// The open session's upload or batch transcription (shipping's `running_batch`).
@@ -370,19 +371,27 @@ fn note_tabs(summaries: &[Arc<str>], transcript: bool) -> Vec<NoteTab> {
     tabs
 }
 
-/// Shipping's `computeCurrentNoteTab`: a missing choice opens the first summary, and a
-/// live recording only keeps a choice that is still available.
-fn current_tab(chosen: Option<&NoteTab>, live: bool, tabs: &[NoteTab]) -> NoteTab {
-    let first_summary = tabs
-        .iter()
-        .find(|tab| matches!(tab, NoteTab::Summary(_)))
-        .cloned();
+fn current_tab(
+    chosen: Option<&NoteTab>,
+    active_capture: Option<CaptureMode>,
+    tabs: &[NoteTab],
+) -> NoteTab {
     match chosen {
         Some(tab) if tabs.contains(tab) => tab.clone(),
-        Some(NoteTab::Summary(_)) if !live => first_summary.unwrap_or(NoteTab::Memos),
-        Some(_) => NoteTab::Memos,
-        None if live => NoteTab::Memos,
-        None => first_summary.unwrap_or(NoteTab::Memos),
+        Some(NoteTab::Summary(_)) | None if active_capture.is_none() => tabs
+            .iter()
+            .find(|tab| matches!(tab, NoteTab::Summary(_)))
+            .cloned()
+            .unwrap_or(NoteTab::Memos),
+        Some(NoteTab::Summary(_)) | None
+            if matches!(
+                active_capture,
+                Some(CaptureMode::Live | CaptureMode::FallbackRecordOnly)
+            ) && tabs.contains(&NoteTab::Transcript) =>
+        {
+            NoteTab::Transcript
+        }
+        _ => NoteTab::Memos,
     }
 }
 
@@ -795,6 +804,7 @@ impl NoteView {
             rename_waiters: Vec::new(),
             newer_session: None,
             mode: SessionMode::Inactive,
+            capture_mode: CaptureMode::default(),
             audio: None,
             batch: None,
             menu_note_content: false,
@@ -1264,10 +1274,11 @@ impl NoteView {
         let Some(session) = &self.current else {
             return;
         };
-        let mode = LiveState::mode(cx, &session.summary.id);
+        let (mode, capture_mode) = LiveState::mode_and_capture(cx, &session.summary.id);
         let ended = mode == SessionMode::Inactive && self.mode != SessionMode::Inactive;
         if mode != self.mode || mode != SessionMode::Inactive {
             self.mode = mode;
+            self.capture_mode = capture_mode;
             cx.notify();
         }
         if ended {
@@ -1611,7 +1622,7 @@ impl NoteView {
             title.set_text(session.summary.title.to_string(), cx)
         });
         self.message.clear();
-        self.mode = LiveState::mode(cx, &session.summary.id);
+        (self.mode, self.capture_mode) = LiveState::mode_and_capture(cx, &session.summary.id);
         let id = session.summary.id.0.clone();
         self.pending_edits
             .update(cx, |banner, cx| banner.set_session(Some(id), cx));
@@ -1812,6 +1823,11 @@ impl NoteView {
         note_tabs(&ids, transcript)
     }
 
+    fn selected_tab(&self, tabs: &[NoteTab]) -> NoteTab {
+        let active_capture = (self.mode == SessionMode::Active).then_some(self.capture_mode);
+        current_tab(self.view.as_ref(), active_capture, tabs)
+    }
+
     pub fn session_id(&self) -> Option<&SessionId> {
         self.current.as_ref().map(|session| &session.summary.id)
     }
@@ -1997,7 +2013,7 @@ impl NoteView {
     pub fn shown_summary(&self) -> Option<Arc<str>> {
         self.current.as_ref()?;
         let tabs = self.tabs();
-        match current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs) {
+        match self.selected_tab(&tabs) {
             NoteTab::Summary(id) => Some(id),
             _ => None,
         }
@@ -2009,9 +2025,7 @@ impl NoteView {
             return false;
         };
         let tabs = self.tabs();
-        let NoteTab::Summary(id) =
-            current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs)
-        else {
+        let NoteTab::Summary(id) = self.selected_tab(&tabs) else {
             return false;
         };
         self.details
@@ -2221,7 +2235,7 @@ impl NoteView {
     /// Shipping's ⌘⌥←/→: the previous or next of Summary, Memos and Transcript, wrapping.
     pub fn step_view(&mut self, forward: bool, cx: &mut Context<Self>) {
         let tabs = self.tabs();
-        let current = current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs);
+        let current = self.selected_tab(&tabs);
         if let Some(tab) = adjacent_tab(&tabs, &current, forward) {
             self.picker = None;
             self.select_tab(tab, cx);
@@ -2320,8 +2334,7 @@ impl NoteView {
             return;
         };
         let tabs = self.tabs();
-        let summary = match current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs)
-        {
+        let summary = match self.selected_tab(&tabs) {
             NoteTab::Summary(id)
                 if self
                     .details
@@ -2486,7 +2499,7 @@ impl NoteView {
     /// Shipping's `deleteEnhancedNote`; the removed tab hands over to the one before it.
     fn remove_summary(&mut self, id: Arc<str>, cx: &mut Context<Self>) {
         let tabs = self.tabs();
-        let current = current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs);
+        let current = self.selected_tab(&tabs);
         if current == NoteTab::Summary(id.clone())
             && let Some(index) = tabs.iter().position(|tab| *tab == current)
             && index > 0
@@ -2567,7 +2580,7 @@ impl NoteView {
 
     fn current_note_has_content(&self, cx: &gpui::App) -> bool {
         let tabs = self.tabs();
-        match current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs) {
+        match self.selected_tab(&tabs) {
             NoteTab::Summary(_) => self.editable_summary_shown(),
             NoteTab::Transcript => self.details.has_transcript,
             NoteTab::Memos => self
@@ -2687,11 +2700,7 @@ impl NoteView {
     }
 
     fn searchable(&self) -> bool {
-        let tab = current_tab(
-            self.view.as_ref(),
-            self.mode == SessionMode::Active,
-            &self.tabs(),
-        );
+        let tab = self.selected_tab(&self.tabs());
         self.current.is_some() && self.find_target(&tab).is_some()
     }
 
@@ -3004,8 +3013,7 @@ impl NoteView {
     #[cfg(test)]
     pub(crate) fn is_transcript_tab_selected(&self) -> bool {
         let tabs = self.tabs();
-        current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs)
-            == NoteTab::Transcript
+        self.selected_tab(&tabs) == NoteTab::Transcript
     }
 
     /// Whether a note title rename RPC is currently in flight.
@@ -3598,7 +3606,7 @@ impl NoteView {
             .as_ref()
             .map(|(popover, _)| popover.clone());
         let tabs = self.tabs();
-        let current = current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs);
+        let current = self.selected_tab(&tabs);
         let switcher = tabs.len() > 1;
         let breadcrumb = !switcher && self.mode == SessionMode::Inactive && !self.meeting_over();
         // Shipping's breadcrumb title is `w-fit` over the title and its placeholder, capped at
@@ -4143,7 +4151,7 @@ impl Render for NoteView {
         let loading = self.load_phase.is_opening();
         let ready = self.current.is_some() && !loading;
         let tabs = self.tabs();
-        let current = current_tab(self.view.as_ref(), self.mode == SessionMode::Active, &tabs);
+        let current = self.selected_tab(&tabs);
         let body = match &current {
             NoteTab::Summary(id) if ready => self.summary_view(&id.clone(), window, cx),
             NoteTab::Transcript if ready => self.current.clone().map(|session| {
@@ -4351,7 +4359,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn note_tabs_follow_shipping_switcher_rules() {
+    fn live_transcript_is_selected_by_default_and_explicit_tab_choices_are_preserved() {
         let summary: Arc<str> = "summary-1".into();
         let tabs = note_tabs(std::slice::from_ref(&summary), true);
         assert_eq!(
@@ -4363,17 +4371,28 @@ mod tests {
             ]
         );
         assert_eq!(
-            current_tab(None, false, &tabs),
+            current_tab(None, None, &tabs),
             NoteTab::Summary(summary.clone())
         );
-        assert_eq!(current_tab(None, true, &tabs), NoteTab::Memos);
+        assert_eq!(
+            current_tab(None, Some(CaptureMode::Live), &tabs),
+            NoteTab::Transcript
+        );
+        assert_eq!(
+            current_tab(None, Some(CaptureMode::RecordOnly), &tabs),
+            NoteTab::Memos
+        );
+        assert_eq!(
+            current_tab(Some(&NoteTab::Memos), Some(CaptureMode::Live), &tabs),
+            NoteTab::Memos
+        );
         let gone = NoteTab::Summary("removed".into());
         assert_eq!(
-            current_tab(Some(&gone), false, &tabs),
+            current_tab(Some(&gone), None, &tabs),
             NoteTab::Summary(summary)
         );
         assert_eq!(
-            current_tab(Some(&NoteTab::Transcript), false, &note_tabs(&[], false)),
+            current_tab(Some(&NoteTab::Transcript), None, &note_tabs(&[], false)),
             NoteTab::Memos
         );
     }

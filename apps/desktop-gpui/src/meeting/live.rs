@@ -97,8 +97,17 @@ impl LiveState {
 
     /// The session's mode, `Inactive` when nothing is live or the state is not installed.
     pub fn mode(cx: &App, session: &SessionId) -> SessionMode {
+        Self::mode_and_capture(cx, session).0
+    }
+
+    pub fn mode_and_capture(cx: &App, session: &SessionId) -> (SessionMode, CaptureMode) {
         Self::global(cx)
-            .and_then(|state| state.read(cx).session(session).map(|live| live.mode))
+            .and_then(|state| {
+                state
+                    .read(cx)
+                    .session(session)
+                    .map(|live| (live.mode, live.capture))
+            })
             .unwrap_or_default()
     }
 

@@ -18,6 +18,7 @@ use crate::ui::a11y::Accessible;
 use crate::{
     editor::EditorPane,
     product::{
+        controls,
         local::{
             data,
             export::{self, ExportOptions, Format},
@@ -175,6 +176,7 @@ pub struct ExportModal {
     summary_id: Option<DocumentId>,
     form: ExportForm,
     phase: ExportModalPhase,
+    directory_override: Option<PathBuf>,
     focus: FocusHandle,
     /// The note's open editors, saved before reading the note so recent typing is exported.
     editors: Vec<WeakEntity<EditorPane>>,
@@ -226,6 +228,7 @@ impl ExportModal {
             session,
             title,
             summary_id,
+            directory_override: None,
             form: ExportForm::default(),
             phase: ExportModalPhase::Loading {
                 edited: EditedFields::default(),
@@ -381,6 +384,9 @@ impl ExportModal {
     }
 
     fn directory(&self) -> Option<PathBuf> {
+        if let Some(directory) = &self.directory_override {
+            return Some(directory.clone());
+        }
         let stored = self
             .settings()
             .and_then(|snapshot| snapshot.get("export_directory"))
@@ -391,6 +397,30 @@ impl ExportModal {
         } else {
             Some(PathBuf::from(stored))
         }
+    }
+
+    fn choose_directory(&mut self, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(crate::i18n::t("Choose export folder", cx).into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picker.await else {
+                return;
+            };
+            if let Some(directory) = paths.into_iter().next() {
+                let _ = this.update(cx, |this, cx| {
+                    if let ExportModalPhase::Ready { failed, .. } = &mut this.phase {
+                        *failed = false;
+                        this.directory_override = Some(directory);
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
     }
 
     pub(super) fn export(&mut self, cx: &mut Context<Self>) {
@@ -777,9 +807,43 @@ impl Render for ExportModal {
                             }),
                     ),
             )
+            .child({
+                let location = crate::i18n::t_resolved("Export location", cx);
+                let choose = crate::i18n::t_resolved("Choose folder", cx);
+                let directory = self
+                    .directory()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default();
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id("export-location")
+                            .a11y_group(gpui::Role::Group, location.text)
+                            .aria_description(directory.clone())
+                            .a11y_language(location.locale)
+                            .child(section(location.text))
+                            .child(controls::description(directory, colors).truncate()),
+                    )
+                    .child(crate::i18n::locale_scope(
+                        "export-choose-directory-locale",
+                        choose.locale,
+                        controls::outline_button(
+                            "export-choose-directory",
+                            choose.text,
+                            self.is_ready(),
+                            colors,
+                            Some(Box::new(
+                                cx.listener(|this, _, _, cx| this.choose_directory(cx)),
+                            )),
+                        ),
+                    ))
+            })
             .when(self.failed(), |card| {
                 let error_text = crate::i18n::t_resolved(
-                    "Could not export. Check the export location in Settings and try again.",
+                    "Could not export. Choose a writable folder and try again.",
                     cx,
                 );
                 card.child(crate::i18n::locale_scope(
