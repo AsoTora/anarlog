@@ -30,6 +30,12 @@ mod tests {
         |v| v.contains("Korean")
     );
 
+    tpl_assert!(
+        title_follows_the_note_language_without_an_override,
+        TitleSystem { language: None },
+        |v| v.contains("predominant language of the note")
+    );
+
     tpl_snapshot!(
         test_title_user,
         TitleUser {

@@ -38,17 +38,20 @@ pub fn render_enhance_system(input: &EnhanceSystem) -> Result<String, Error> {
     }
 
     let current_date = anlg_askama_utils::current_date_value();
-    let language = anlg_askama_utils::language_name(input.language.as_deref());
+    let language = input
+        .language
+        .as_deref()
+        .map(|code| anlg_askama_utils::language_name(Some(code)));
     let format_requirements = format_template.render(context! {
-        current_date => current_date,
-        language => language,
+        current_date => current_date.as_str(),
+        language => language.as_deref().unwrap_or("the predominant spoken language"),
     })?;
     let system_template =
         env.template_from_str(include_str!("../assets/enhance.system.md.jinja"))?;
 
     Ok(system_template.render(context! {
-        current_date => anlg_askama_utils::current_date_value(),
-        language => anlg_askama_utils::language_name(input.language.as_deref()),
+        current_date => current_date,
+        language => language,
         format_requirements => format_requirements.trim(),
         default_format => normalized_override.is_empty(),
     })?)
@@ -123,6 +126,20 @@ mod tests {
 
         assert!(rendered.contains("Korean"));
         assert!(rendered.contains("문장 끝을"));
+    }
+
+    #[test]
+    fn summary_follows_the_transcript_language_without_an_override() {
+        let rendered = render_enhance_system(&EnhanceSystem {
+            language: None,
+            format_override: "Use concise bullets in {{ language }}.".to_string(),
+        })
+        .unwrap();
+
+        assert!(rendered.contains("language spoken most in the transcript"));
+        assert!(rendered.contains("Use concise bullets in the predominant spoken language."));
+        assert!(rendered.contains("Translate template headings into the output language"));
+        assert!(rendered.contains("Keep technical terms"));
     }
 
     #[test]

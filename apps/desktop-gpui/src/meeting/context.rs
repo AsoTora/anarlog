@@ -277,7 +277,8 @@ async fn load_context_opt(
     history.extend(content.history);
     let summary = SummaryContext {
         system: EnhanceSystem {
-            language,
+            language: language
+                .filter(|_| settings.value("summary_use_main_language").as_bool() == Some(true)),
             format_override: if content.template.is_none() {
                 settings.text("auto_summary_prompt")
             } else {

@@ -129,3 +129,69 @@ pub fn structured_summary(samples: usize) -> Result<EvalCase, Failed> {
         response_format: None,
     })
 }
+
+pub fn predominantly_polish_summary(samples: usize) -> Result<EvalCase, Failed> {
+    Ok(EvalCase {
+        name: "enhance_predominantly_polish_summary".to_string(),
+        messages: vec![
+            EvalMessage {
+                role: "system".to_string(),
+                content: render(Template::EnhanceSystem(EnhanceSystem {
+                    language: None,
+                    format_override: "Use a Decisions heading with two bullet points.".to_string(),
+                }))
+                .map_err(render_failed)?,
+            },
+            EvalMessage {
+                role: "user".to_string(),
+                content: render(Template::EnhanceUser(Box::new(EnhanceUser {
+                    session: Session {
+                        title: Some("Release planning".to_string()),
+                        started_at: None,
+                        ended_at: None,
+                        event: None,
+                    },
+                    participants: vec![],
+                    template: None,
+                    transcripts: vec![Transcript {
+                        segments: vec![
+                            Segment {
+                                speaker: "Anna".to_string(),
+                                text: "Ustaliliśmy, że nowe API udostępnimy w piątek. Do czwartku Marek sprawdzi dokumentację i poprawi przykłady dla klientów.".to_string(),
+                                start_ms: None,
+                            },
+                            Segment {
+                                speaker: "Marek".to_string(),
+                                text: "Sounds good.".to_string(),
+                                start_ms: None,
+                            },
+                        ],
+                        started_at: None,
+                        ended_at: None,
+                        now_ms: None,
+                    }],
+                    pre_meeting_memo: String::new(),
+                    post_meeting_memo: String::new(),
+                })))
+                .map_err(render_failed)?,
+            },
+        ],
+        prompt_fragments: vec![PromptFragment {
+            role: "system".to_string(),
+            needle: "language spoken most in the transcript".to_string(),
+        }],
+        smoke_outputs: vec![
+            "# Decyzje\n\n- Nowe API zostanie udostępnione w piątek.\n- Marek sprawdzi dokumentację do czwartku."
+                .to_string(),
+        ],
+        expectations: vec![
+            Expectation::MarkdownHasHeadings(vec!["Decyzje".to_string()]),
+            Expectation::NotContains("# Decisions".to_string()),
+            Expectation::MarkdownHasUnorderedList,
+        ],
+        required_pass_rate: 0.8,
+        samples,
+        max_tokens: 200,
+        response_format: None,
+    })
+}

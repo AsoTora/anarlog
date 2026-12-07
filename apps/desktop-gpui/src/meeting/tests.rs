@@ -429,6 +429,27 @@ async fn context_preview_preserves_rows_and_summary_preparation_reuses_its_docum
 }
 
 #[tokio::test]
+async fn summary_language_can_follow_the_transcript_while_chat_uses_the_main_language() {
+    let fixture = Fixture::new().await;
+    fixture.setting("ai_language", json!("en-US")).await;
+    for (use_main_language, expected_language) in [(false, None), (true, Some("en-US"))] {
+        fixture
+            .setting("summary_use_main_language", json!(use_main_language))
+            .await;
+        let context = super::context::load(&fixture.runtime, fixture.session.clone())
+            .await
+            .unwrap();
+        let (_, summary) = context.summary.unwrap();
+        assert_eq!(summary.system.language.as_deref(), expected_language);
+        assert!(matches!(
+            &context.history[0].parts[0],
+            Part::Text { text } if text.contains("Always respond in English")
+        ));
+    }
+    fixture.close().await;
+}
+
+#[tokio::test]
 async fn first_chat_send_creates_its_group_without_creating_a_summary() {
     let fixture = Fixture::new().await;
     let provider: Arc<dyn ProviderAdapter> =

@@ -2,7 +2,12 @@
 
 Current date: {{ ""|current_date }}
 
-- You are a professional assistant that generates a perfect title for a meeting note, in {{ language | language }} language.
+{% if language.is_some() %}
+- Write a concise meeting title in {{ language | language }}.
+{% else %}
+- Write a concise meeting title in the predominant language of the note. Use English only when that is the predominant language.
+{% endif %}
+- Keep technical terms and recognized product names in English.
 
 # Format Requirements
 
