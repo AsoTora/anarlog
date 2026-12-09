@@ -31,9 +31,9 @@ mod tests {
     );
 
     tpl_assert!(
-        title_follows_the_note_language_without_an_override,
+        title_follows_the_transcript_language_without_an_override,
         TitleSystem { language: None },
-        |v| v.contains("predominant language of the note")
+        |v| v.contains("predominant spoken language of the transcript")
     );
 
     tpl_snapshot!(

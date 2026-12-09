@@ -208,6 +208,12 @@ async fn load_context(
         .ok_or(ServiceError::Conflict)
 }
 
+pub(crate) fn summary_language(settings: &super::config::Preferences) -> Option<String> {
+    Some(settings.text("ai_language")).filter(|language| {
+        !language.is_empty() && settings.value("summary_use_main_language").as_bool() == Some(true)
+    })
+}
+
 async fn load_context_opt(
     runtime: &RuntimeHandle,
     session: SessionId,
@@ -277,8 +283,7 @@ async fn load_context_opt(
     history.extend(content.history);
     let summary = SummaryContext {
         system: EnhanceSystem {
-            language: language
-                .filter(|_| settings.value("summary_use_main_language").as_bool() == Some(true)),
+            language: summary_language(&settings),
             format_override: if content.template.is_none() {
                 settings.text("auto_summary_prompt")
             } else {

@@ -5,7 +5,7 @@ Current date: {{ ""|current_date }}
 {% if language.is_some() %}
 - Write a concise meeting title in {{ language | language }}.
 {% else %}
-- Write a concise meeting title in the predominant language of the note. Use English only when that is the predominant language.
+- Write a concise meeting title in the predominant spoken language of the transcript when present. Otherwise, follow the predominant language of the note.
 {% endif %}
 - Keep technical terms and recognized product names in English.
 
