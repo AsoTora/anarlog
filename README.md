@@ -16,6 +16,20 @@ cargo run --locked
 
 This opens an isolated library. The [desktop test guide](apps/desktop-gpui/tests/e2e/README.md) explains how to verify recording, summaries, and export with synthetic data.
 
+## Install a local build on macOS
+
+Quit Anarlog and back up `~/Library/Application Support/anarlog` before you replace the app bundle.
+
+Use the same **Anarlog Local Signing** identity for every local install. Before you move the new bundle into `/Applications`, run `~/.config/anarlog-signing/sign.sh` with the path to the staged bundle. Immediately after you install the bundle, sign the installed copy and verify it before you open it.
+
+```sh
+"$HOME/.config/anarlog-signing/sign.sh" /Applications/Anarlog.app
+codesign --verify --deep --strict /Applications/Anarlog.app
+codesign -dr - /Applications/Anarlog.app
+```
+
+Check that the designated requirement uses `com.hyprnote.stable` and the same certificate leaf as the previous build. This lets macOS keep the Microphone and System Audio Recording grants when the app changes.
+
 ## License
 
 The desktop app and community source are distributed under the [MIT license](LICENSE). See [LICENSING.md](LICENSING.md) for the licensing boundary and [Fastrepl’s Anarlog repository](https://github.com/fastrepl/anarlog) for upstream development.
