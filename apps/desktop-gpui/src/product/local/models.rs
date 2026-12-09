@@ -342,6 +342,15 @@ impl ModelService {
         {
             return Err(failure("Stop this model before deleting it"));
         }
+        if let LocalModel::Whisper(native) = &model
+            && let Some(path) = self.installed_whisper_path(native)
+            && self
+                .handy_whisper_directory
+                .as_ref()
+                .is_some_and(|directory| path.starts_with(directory))
+        {
+            return Err(failure("Remove this model in Handy."));
+        }
         self.cancel(model.clone()).await?;
         match model {
             LocalModel::Soniqo(native) => {
@@ -668,7 +677,8 @@ mod tests {
         if model.is_available_on_current_platform() {
             assert!(service.state(model.clone()).await.unwrap().installed);
             service.download(model.clone()).await.unwrap();
-            service.delete(model).await.unwrap();
+            let error = service.delete(model).await.unwrap_err();
+            assert!(error.to_string().contains("Remove this model in Handy"));
             assert!(complete.is_file());
         }
         assert!(!directory.path().join("stt").exists());
