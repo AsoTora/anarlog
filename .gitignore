@@ -41,3 +41,6 @@ internal
 .vercel/
 .output/
 .nitro/
+
+# Local macOS build output
+/dist/

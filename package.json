@@ -6,7 +6,10 @@
     "fmt": "dprint fmt",
     "lint": "pnpm lint:oxlint && pnpm lint:eslint",
     "lint:eslint": "eslint",
-    "lint:oxlint": "oxlint --type-aware"
+    "lint:oxlint": "oxlint --type-aware",
+    "check": "scripts/check.sh",
+    "check:full": "scripts/check.sh --full",
+    "build:mac": "scripts/build-local-mac.sh"
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "^1.61.0",

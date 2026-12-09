@@ -31,20 +31,18 @@ Keep repository-local skills focused on Anarlog implementation, testing, release
 
 ## Pre-commit verification
 
-Treat `.github/workflows/` and their composite actions as the source of truth for commands, setup, features, targets, and exclusions. Re-read them when changing this guide or CI. Run locally reproducible checks before committing; include affected consumers of shared packages even when workflow path filters miss them. A skipped workflow/job is not passing coverage.
+This fork has no GitHub Actions; all checks run locally. Run them before committing; include affected consumers of shared packages.
 
 ### Common checks
 
-- Format the changed files, then check the same files. `fmt.yaml` checks added/copied/modified/renamed files against the PR base and falls back to `pnpm fmt:check` when no base is available. Use the complete branch diff for final verification, not only the last commit. Respect `dprint.json` associations/exclusions: `--allow-no-files` permits excluded paths but does not validate them. Avoid formatting unrelated work in a shared workspace.
-- `lint.yaml`: `pnpm exec oxlint --quiet --format=github apps/web/src/ apps/mobile/src/ packages/`. The root `pnpm lint` also runs type-aware Oxlint and ESLint; it is broader than this CI job. Run configured ESLint checks for touched web query code with `pnpm exec eslint <changed-files>`.
-- `ci.yaml`: run both license-boundary Python commands, the complete `node --test` command, and `python3 -m unittest discover -s apps/desktop-gpui/packaging` listed there. These run on every PR, including documentation-only changes.
-- `zizmor.yaml` runs on every PR. Reproduce `uvx zizmor --format sarif .` (save output outside the repository) with read-only GitHub access; report unavailable authenticated checks. Inspect the SARIF findings: a successful scan/upload does not mean zero findings. Fix findings introduced by workflow/action changes and report existing findings separately.
+- `pnpm check` (`scripts/check.sh`): Swift bridge check, script tests, packaging unittests, oxlint, dprint on files changed vs `main`, and `cargo fmt --check` for `apps/desktop-gpui`.
+- `pnpm check:full`: adds desktop Clippy (`-D warnings`) and `cargo test --locked --workspace` from `apps/desktop-gpui`.
 - For TypeScript changes, run affected packages' typechecks and existing test scripts. For Rust changes, run affected crate checks/tests with the workflow's flags; retain `--locked`, feature selections, test filters, and Clippy's `-D warnings`. Add regression coverage for changed behavior, especially persistence, auth, billing, and recording lifecycles.
 - Decide what to test, delete, or leave untested with `.agents/skills/testing/SKILL.md`: one regression test per fix, no tests for CSS, copy, mock call counts, private state, or file layout. Structural and import-boundary rules belong in lint rules, not tests.
 
 ### Checks by component
 
-This map is a starting point; execute the relevant workflow's full locally reproducible job, including setup and generated-file checks.
+This map is a starting point; upstream workflow files mentioned below no longer exist in this fork.
 
 | Changed component                                         | Validation and source                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,16 +65,9 @@ This map is a starting point; execute the relevant workflow's full locally repro
 
 Fix failures caused by the change before committing. If an existing unrelated failure or unavailable platform, secrets, hardware, or infrastructure prevents a check, record the exact command, result, and reason in the handoff. Keep focused passes separate from full-suite failures; do not report full validation or release readiness with unresolved gates.
 
-## Release verification
+## Local build
 
-- For an explicitly requested stable desktop release, follow `.agents/skills/release-new-version/SKILL.md` and inspect the current workflows. Honor a supplied version; otherwise select the next patch after the latest published stable desktop release using the skill's version policy, without asking for confirmation. The selected version must have an accurate, validated changelog merged into `main`; record that exact candidate SHA.
-- Before freezing each release candidate, complete the release skill's surface review: check product changes against CLI, local and hosted MCP, API/generated clients, agent skills/plugins, and documentation. Merge required updates and verify their publication through each surface's own channel. Record reasons for unchanged surfaces and explicit deferrals; a desktop build or changelog alone does not prove these surfaces are current.
-- Desktop GPUI checks (`gpui_macos`, `gpui_linux`, and `js_ci`) run on PRs and pushes to `main` touching desktop paths; CloudSync source rebuilds and workspace/Swift native jobs (`macos_ci`, `windows_ci`, `linux_ci`, `desktop_swift`) run on the daily schedule and `workflow_dispatch`, including release-candidate verification. Mobile iOS, Android, and watchOS native jobs also skip PRs. Check each required job and SHA, not only the aggregate green result.
-- Follow the release skill's candidate `desktop_ci.yaml` dispatch: CloudSync source rebuilds run on `workflow_dispatch` or a reusable caller with `rebuild_cloudsync=true`. Verify the platform artifacts and tests from that candidate before approving the desktop lanes. Mobile has its own native-build and release requirements.
-- `desktop_cd.yaml` builds signed GPUI artifacts and records artifact provenance on the workflow run; `desktop_publish.yaml` verifies those artifacts and publishes them to CrabNebula (`fastrepl/anarlog`) using the explicit version, candidate SHA, and dry-run ID while leaving `fastrepl/hyprnote2` untouched as the 1.4.36 bridge release. Require a successful first-attempt dry run, matching hashes, and a candidate merged into `main`. For new releases, dispatch from frozen `main` and verify each workflow SHA equals the candidate; if main advances, verify a fresh candidate before continuing. Historical immutable Nightly tags remain supported for existing candidates. Dispatch a fresh build after failure; do not mix evidence across rerun attempts or commits.
-- Verify publish completion, immutable `desktop_v<version>` tag, GitHub/CrabNebula assets, signatures/hashes, and downstream store/package results. Report pending store submission or package-publication work separately.
-- Web, API, and hosted database have separate `*_cd.yaml` workflows; the billing API and Stripe component share the API billing deployment. Check the relevant packaging/build path before deployment; filtered Docker builds must include every workspace dependency's manifest and source. Verify the deployed version/health and affected behavior after the workflow succeeds.
-- Release and optional QA are separate requested workflows. Run the QA skills or hardware/provider E2E workflows when explicitly requested; do not add them as implicit publish gates. Report build, QA, publication, and live deployment results separately.
+- `pnpm build:mac` (`scripts/build-local-mac.sh`) builds the Apple Silicon release, checks the binary has no analytics or hosted endpoints, runs the local-only tests, and writes `dist/local-mac/Anarlog.app` plus a zip. Sign it with the local signing helper before installing (see `README.md`).
 
 ## Guidelines
 

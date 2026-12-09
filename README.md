@@ -6,7 +6,13 @@ Notes and transcripts use the existing Anarlog SQLite library. The export menu w
 
 ## Build and test
 
-The [macOS build workflow](.github/workflows/local-desktop.yaml) builds the Apple Silicon app from `main` and uploads `Anarlog-local-macOS-arm64` to the workflow run.
+There is no GitHub CI; everything runs on your Mac. From the repository root:
+
+```sh
+pnpm check         # fast checks
+pnpm check:full    # adds desktop clippy and tests
+pnpm build:mac     # release app in dist/local-mac/
+```
 
 For local development, use the toolchain pinned in `apps/desktop-gpui/rust-toolchain.toml` and Xcode with the Metal Toolchain. From `apps/desktop-gpui`, run:
 
