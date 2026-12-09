@@ -44,7 +44,7 @@ fn language_support_per_model() {
 
     assert!(SoniqoModel::ParakeetStreaming.supports_language(&english));
     assert!(SoniqoModel::ParakeetBatch.supports_language(&english));
-    assert!(SoniqoModel::ParakeetStreaming.supports_language(&french));
+    assert!(!SoniqoModel::ParakeetStreaming.supports_language(&french));
     assert!(SoniqoModel::ParakeetBatch.supports_language(&french));
     assert!(!SoniqoModel::ParakeetStreaming.supports_language(&korean));
     assert!(!SoniqoModel::ParakeetBatch.supports_language(&korean));
@@ -316,6 +316,7 @@ fn batch_response_aligns_words_to_diarized_speech() {
 #[test]
 fn live_response_keeps_source_channel() {
     let partial = LivePartial {
+        timing: None,
         source: "system".to_string(),
         text: "hello".to_string(),
         is_final: true,
@@ -327,4 +328,17 @@ fn live_response_keeps_source_channel() {
     };
 
     assert_eq!(channel_index, vec![1, 2]);
+}
+
+#[test]
+fn selects_multilingual_live_for_polish_and_russian() {
+    use anlg_language::ISO639::{En, Pl, Ru};
+
+    let languages = [En.into(), Pl.into(), Ru.into()];
+    let model = SoniqoModel::live_for_languages(&languages);
+    assert_eq!(model.as_str(), "soniqo-parakeet-live");
+    assert!(model.supports_live());
+    assert!(model.supports_languages(&languages));
+    assert_eq!(model.repo(), SoniqoModel::ParakeetBatch.repo());
+    assert_eq!(SoniqoModel::live_for_languages(&[En.into()]), SoniqoModel::ParakeetStreaming);
 }

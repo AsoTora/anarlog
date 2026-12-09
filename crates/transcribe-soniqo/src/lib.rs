@@ -72,6 +72,11 @@ pub fn is_model_downloading(model: SoniqoModel) -> Result<bool> {
 
 pub fn delete_model(model: SoniqoModel) -> Result<()> {
     reset_model(model)?;
+    match model {
+        SoniqoModel::ParakeetBatch => reset_model(SoniqoModel::ParakeetLive)?,
+        SoniqoModel::ParakeetLive => reset_model(SoniqoModel::ParakeetBatch)?,
+        _ => {}
+    }
 
     let cache_dir = model_cache_dir(model)?;
     if cache_dir.exists() {

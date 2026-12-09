@@ -426,7 +426,10 @@ fn test_anarlog_soniqo_live_limits_parakeet_languages() {
     let ko: Vec<anlg_language::Language> = vec![Ko.into()];
 
     assert!(
-        AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-parakeet-streaming"))
+        !AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-parakeet-streaming"))
+    );
+    assert!(
+        AdapterKind::Anarlog.is_supported_languages_live(&fr, Some("soniqo-parakeet-live"))
     );
     assert!(
         !AdapterKind::Anarlog.is_supported_languages_live(&ko, Some("soniqo-parakeet-streaming"))

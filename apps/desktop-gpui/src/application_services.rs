@@ -363,6 +363,18 @@ impl NativeServices {
                                         installed_stt_models.insert(model.cli_name().to_owned());
                                     }
                                 }
+                                if crate::local_only::ENABLED
+                                    && soniqo_available
+                                    && models
+                                        .state(anlg_local_model::LocalModel::Soniqo(
+                                            anlg_local_model::SoniqoModel::ParakeetLive,
+                                        ))
+                                        .await
+                                        .is_ok_and(|state| state.installed)
+                                {
+                                    installed_stt_models
+                                        .insert(crate::local_only::LIVE_MODEL.into());
+                                }
                                 let apple_foundation_unavailable =
                                     match crate::meeting::foundation::availability().await {
                                         crate::meeting::foundation::Availability::Available => None,

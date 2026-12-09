@@ -94,6 +94,14 @@ pub struct LivePartial {
     pub source: String,
     pub text: String,
     pub is_final: bool,
+    pub timing: Option<LiveTiming>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveTiming {
+    pub start_seconds: f64,
+    pub duration_seconds: f64,
 }
 
 impl LivePartial {
@@ -111,6 +119,9 @@ impl LivePartial {
         duration: f64,
     ) -> stream::StreamResponse {
         let source = self.source();
+        let (start, duration) = self
+            .timing
+            .map_or((start, duration), |timing| (timing.start_seconds, timing.duration_seconds));
         stream_response_from_text(
             model,
             self.text,

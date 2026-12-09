@@ -57,7 +57,14 @@ fn soniqo_language_support(
     let model = model?;
 
     match model {
-        "soniqo-parakeet-streaming" => Some(parakeet_language_support(languages)),
+        "soniqo-parakeet-streaming" if live => Some(
+            if languages.iter().all(|language| language.iso639() == anlg_language::ISO639::En) {
+                LanguageSupport::Supported { quality: LanguageQuality::NoData }
+            } else {
+                LanguageSupport::NotSupported
+            },
+        ),
+        "soniqo-parakeet-streaming" | "soniqo-parakeet-live" => Some(parakeet_language_support(languages)),
         "soniqo-parakeet-batch" => Some(if live {
             LanguageSupport::NotSupported
         } else {

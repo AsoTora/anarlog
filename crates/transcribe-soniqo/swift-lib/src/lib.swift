@@ -25,6 +25,7 @@ private let community1DiarizationRepo = Community1DiarizationPipeline.defaultMod
 
 private enum SpeechModelKind: String, CaseIterable {
   case parakeetStreaming = "soniqo-parakeet-streaming"
+  case parakeetLive = "soniqo-parakeet-live"
   case parakeetBatch = "soniqo-parakeet-batch"
   case omnilingual = "soniqo-omnilingual"
   case qwen3Small = "soniqo-qwen3-small"
@@ -38,6 +39,8 @@ private enum SpeechModelKind: String, CaseIterable {
     switch self {
     case .parakeetStreaming:
       return "Soniqo Parakeet Streaming"
+    case .parakeetLive:
+      return "Soniqo Parakeet Live"
     case .parakeetBatch:
       return "Soniqo Parakeet Batch"
     case .omnilingual:
@@ -53,7 +56,7 @@ private enum SpeechModelKind: String, CaseIterable {
     switch self {
     case .parakeetStreaming:
       return "aufklarer/Parakeet-EOU-120M-CoreML-INT8"
-    case .parakeetBatch:
+    case .parakeetBatch, .parakeetLive:
       return "aufklarer/Parakeet-TDT-v3-CoreML-INT8-30s"
     case .omnilingual:
       return "aufklarer/Omnilingual-ASR-CTC-300M-CoreML-INT8-10s"
@@ -65,14 +68,14 @@ private enum SpeechModelKind: String, CaseIterable {
   }
 
   var isStreamingCapable: Bool {
-    self == .parakeetStreaming
+    self == .parakeetStreaming || self == .parakeetLive
   }
 
   var fileTranscriptionChunkSeconds: Double? {
     switch self {
     case .parakeetStreaming, .qwen3Small, .qwen3Large:
       return nil
-    case .parakeetBatch:
+    case .parakeetBatch, .parakeetLive:
       return parakeetBatchMaximumChunkSeconds
     case .omnilingual:
       return 35
@@ -81,7 +84,7 @@ private enum SpeechModelKind: String, CaseIterable {
 
   var minimumFileTranscriptionChunkSeconds: Double? {
     switch self {
-    case .parakeetBatch:
+    case .parakeetBatch, .parakeetLive:
       return parakeetBatchMinimumChunkSeconds
     case .parakeetStreaming, .omnilingual, .qwen3Small, .qwen3Large:
       return nil
@@ -90,7 +93,7 @@ private enum SpeechModelKind: String, CaseIterable {
 
   var maximumFileTranscriptionChunkSeconds: Double? {
     switch self {
-    case .parakeetBatch:
+    case .parakeetBatch, .parakeetLive:
       return parakeetBatchMaximumChunkSeconds
     case .parakeetStreaming, .omnilingual, .qwen3Small, .qwen3Large:
       return nil
@@ -115,7 +118,7 @@ private enum SpeechModelKind: String, CaseIterable {
     }
 
     switch self {
-    case .parakeetStreaming, .parakeetBatch:
+    case .parakeetStreaming, .parakeetBatch, .parakeetLive:
       return Self.regularFileExists(at: directory.appendingPathComponent("config.json"))
         && Self.regularFileExists(at: directory.appendingPathComponent("vocab.json"))
         && Self.compiledCoreMLModelReady(at: directory.appendingPathComponent("encoder.mlmodelc"))
@@ -146,6 +149,14 @@ private enum SpeechModelKind: String, CaseIterable {
       // offlineMode is set; live start must keep working from the local cache.
       return .streaming(
         try await ParakeetStreamingASRModel.fromPretrained(
+          modelId: repo,
+          offlineMode: true,
+          progressHandler: progressHandler
+        )
+      )
+    case .parakeetLive:
+      return .parakeetLive(
+        try await ParakeetASRModel.fromPretrained(
           modelId: repo,
           offlineMode: true,
           progressHandler: progressHandler
@@ -222,7 +233,7 @@ private enum SpeechModelKind: String, CaseIterable {
 
   private var additionalDownloadFiles: [String] {
     switch self {
-    case .parakeetStreaming, .parakeetBatch:
+    case .parakeetStreaming, .parakeetBatch, .parakeetLive:
       return [
         "encoder.mlmodelc/**",
         "decoder.mlmodelc/**",
@@ -334,16 +345,24 @@ private enum SpeechModelKind: String, CaseIterable {
 
 private enum LoadedSpeechModel {
   case streaming(ParakeetStreamingASRModel)
+  case parakeetLive(ParakeetASRModel)
   case parakeetBatch(ParakeetASRModel, Community1DiarizationPipeline)
   case omnilingual(OmnilingualASRModel)
 
-  func asStreamingModel() throws -> ParakeetStreamingASRModel {
-    guard case .streaming(let model) = self else {
+  func makeLiveSession() throws -> LiveSpeechSession {
+    switch self {
+    case .streaming(let model):
+      return .streaming(try model.createSession())
+    case .parakeetLive(let model):
+      return .multilingual(
+        ParakeetLiveWindow { samples in
+          try model.transcribeAudio(samples, sampleRate: soniqoFileTranscriptionSampleRate, language: nil)
+        }
+      )
+    default:
       throw SoniqoBridgeError.message(
         "The selected Soniqo model does not support realtime transcription.")
     }
-
-    return model
   }
 
   func asDiarizationPipeline() throws -> Community1DiarizationPipeline {
@@ -362,12 +381,51 @@ private enum LoadedSpeechModel {
     switch self {
     case .streaming(let model):
       return try model.transcribeAudio(audio, sampleRate: sampleRate)
-    case .parakeetBatch(let model, _):
+    case .parakeetBatch(let model, _), .parakeetLive(let model):
       return try model.transcribeAudio(audio, sampleRate: sampleRate, language: languageHint)
     case .omnilingual(let model):
       return try model.transcribeAudio(audio, sampleRate: sampleRate)
     }
   }
+}
+
+private enum LiveSpeechSession {
+  case streaming(StreamingSession)
+  case multilingual(ParakeetLiveWindow)
+
+  func pushAudio(_ samples: [Float]) throws -> [LiveSpeechPartial] {
+    switch self {
+    case .streaming(let session):
+      return try session.pushAudio(samples).map {
+        LiveSpeechPartial(text: $0.text, isFinal: $0.isFinal, timing: nil)
+      }
+    case .multilingual(let session):
+      return try session.pushAudio(samples)
+    }
+  }
+
+  func finalize() throws -> [LiveSpeechPartial] {
+    switch self {
+    case .streaming(let session):
+      return try session.finalize().map {
+        LiveSpeechPartial(text: $0.text, isFinal: $0.isFinal, timing: nil)
+      }
+    case .multilingual(let session):
+      return try session.finalize()
+    }
+  }
+}
+
+private struct LiveAppendPayload: Encodable {
+  let partials: [LivePartialPayload]
+  let error: String?
+}
+
+private struct LivePartialPayload: Encodable {
+  let source: String
+  let text: String
+  let isFinal: Bool
+  let timing: LiveSpeechTiming?
 }
 
 private enum TranscriptSource: String, Codable, CaseIterable {
@@ -433,25 +491,16 @@ private func encodeFileTranscriptionJSON(
 }
 
 private func encodeLiveAppendJSON(
-  partials: [ParakeetStreamingASRModel.PartialTranscript],
+  partials: [LiveSpeechPartial],
   source: String,
   error: String? = nil
 ) -> String {
-  var payload: [String: Any] = [
-    "partials": partials.map { partial in
-      [
-        "source": source,
-        "text": partial.text,
-        "isFinal": partial.isFinal,
-      ] as [String: Any]
-    }
-  ]
-  if let error {
-    payload["error"] = error
-  } else {
-    payload["error"] = NSNull()
-  }
-  return encodeJSONObject(payload)
+  encodeJSON(LiveAppendPayload(
+    partials: partials.map {
+      LivePartialPayload(source: source, text: $0.text, isFinal: $0.isFinal, timing: $0.timing)
+    },
+    error: error
+  ))
 }
 
 private func encodeDiarizationJSON(_ result: DiarizationResult?, error: String? = nil) -> String {
@@ -521,7 +570,7 @@ private actor SoniqoBridge {
   private var nextModelLoadGeneration: UInt64 = 0
   private var nextModelEvictionGeneration: UInt64 = 0
   private var downloadStates: [SpeechModelKind: ModelDownloadPayload] = [:]
-  private var activeStreamingSessions: [TranscriptSource: StreamingSession] = [:]
+  private var activeStreamingSessions: [TranscriptSource: LiveSpeechSession] = [:]
   private var activeStreamingModel: SpeechModelKind?
   private var pendingStreamingModel: SpeechModelKind?
   private var liveSessionIdentity = LiveSessionIdentity()
@@ -710,7 +759,7 @@ private actor SoniqoBridge {
       }
 
       pendingStreamingModel = kind
-      let model = try await ensureModelLoaded(kind).asStreamingModel()
+      let model = try await ensureModelLoaded(kind)
       guard liveSessionIdentity.isCurrent(generation: request.generation) else {
         if activeStreamingModel != kind && pendingStreamingModel != kind {
           markModelIdle(kind)
@@ -724,9 +773,9 @@ private actor SoniqoBridge {
         )
       }
 
-      let sessions: [TranscriptSource: StreamingSession] = [
-        .microphone: try model.createSession(),
-        .system: try model.createSession(),
+      let sessions: [TranscriptSource: LiveSpeechSession] = [
+        .microphone: try model.makeLiveSession(),
+        .system: try model.makeLiveSession(),
       ]
       guard
         liveSessionIdentity.activate(

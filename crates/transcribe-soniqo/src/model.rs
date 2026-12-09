@@ -52,6 +52,8 @@ pub fn local_model_from_request(base_url: &str, model: &str) -> Option<SoniqoMod
 pub enum SoniqoModel {
     #[serde(rename = "soniqo-parakeet-streaming")]
     ParakeetStreaming,
+    #[serde(rename = "soniqo-parakeet-live")]
+    ParakeetLive,
     #[serde(rename = "soniqo-parakeet-batch")]
     ParakeetBatch,
     #[serde(rename = "soniqo-omnilingual")]
@@ -71,6 +73,7 @@ impl SoniqoModel {
 
     const KNOWN: &'static [Self] = &[
         Self::ParakeetStreaming,
+        Self::ParakeetLive,
         Self::ParakeetBatch,
         Self::Omnilingual,
         Self::Qwen3Small,
@@ -90,6 +93,7 @@ impl SoniqoModel {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ParakeetStreaming => "soniqo-parakeet-streaming",
+            Self::ParakeetLive => "soniqo-parakeet-live",
             Self::ParakeetBatch => "soniqo-parakeet-batch",
             Self::Omnilingual => "soniqo-omnilingual",
             Self::Qwen3Small => "soniqo-qwen3-small",
@@ -100,7 +104,7 @@ impl SoniqoModel {
     pub const fn repo(self) -> &'static str {
         match self {
             Self::ParakeetStreaming => "aufklarer/Parakeet-EOU-120M-CoreML-INT8",
-            Self::ParakeetBatch => "aufklarer/Parakeet-TDT-v3-CoreML-INT8-30s",
+            Self::ParakeetBatch | Self::ParakeetLive => "aufklarer/Parakeet-TDT-v3-CoreML-INT8-30s",
             Self::Omnilingual => "aufklarer/Omnilingual-ASR-CTC-300M-CoreML-INT8-10s",
             Self::Qwen3Small => "aufklarer/Qwen3-ASR-0.6B-MLX-4bit",
             Self::Qwen3Large => "aufklarer/Qwen3-ASR-1.7B-MLX-8bit",
@@ -110,6 +114,7 @@ impl SoniqoModel {
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::ParakeetStreaming => "Parakeet Streaming",
+            Self::ParakeetLive => "Parakeet Live",
             Self::ParakeetBatch => "Parakeet Batch",
             Self::Omnilingual => "Omnilingual ASR",
             Self::Qwen3Small => "Qwen3 ASR 0.6B",
@@ -119,7 +124,8 @@ impl SoniqoModel {
 
     pub const fn description(self) -> &'static str {
         match self {
-            Self::ParakeetStreaming => "Realtime transcription for 25 European languages.",
+            Self::ParakeetStreaming => "Realtime transcription in English.",
+            Self::ParakeetLive => "Live transcription for 25 European languages.",
             Self::ParakeetBatch => {
                 "Batch transcription with on-device speaker labels for 25 European languages."
             }
@@ -132,7 +138,7 @@ impl SoniqoModel {
     pub const fn size_bytes(self) -> u64 {
         match self {
             Self::ParakeetStreaming => 120 * 1024 * 1024,
-            Self::ParakeetBatch => 632 * 1024 * 1024,
+            Self::ParakeetBatch | Self::ParakeetLive => 632 * 1024 * 1024,
             Self::Omnilingual => 300 * 1024 * 1024,
             Self::Qwen3Small => 600 * 1024 * 1024,
             Self::Qwen3Large => 1_700 * 1024 * 1024,
@@ -140,7 +146,7 @@ impl SoniqoModel {
     }
 
     pub const fn supports_live(self) -> bool {
-        matches!(self, Self::ParakeetStreaming)
+        matches!(self, Self::ParakeetStreaming | Self::ParakeetLive)
     }
 
     pub const fn is_available_on_current_platform(self) -> bool {
@@ -157,17 +163,26 @@ impl SoniqoModel {
 
     pub const fn batch_model(self) -> Self {
         match self {
-            Self::ParakeetStreaming => Self::ParakeetBatch,
+            Self::ParakeetStreaming | Self::ParakeetLive => Self::ParakeetBatch,
             model => model,
         }
     }
 
     pub fn supports_language(self, language: &anlg_language::Language) -> bool {
         match self {
-            Self::ParakeetStreaming | Self::ParakeetBatch => {
+            Self::ParakeetStreaming => language.iso639() == anlg_language::ISO639::En,
+            Self::ParakeetLive | Self::ParakeetBatch => {
                 anlg_language::is_parakeet_tdt_v3_language(language)
             }
             Self::Omnilingual | Self::Qwen3Small | Self::Qwen3Large => true,
+        }
+    }
+
+    pub fn live_for_languages(languages: &[anlg_language::Language]) -> Self {
+        if !languages.is_empty() && Self::ParakeetStreaming.supports_languages(languages) {
+            Self::ParakeetStreaming
+        } else {
+            Self::ParakeetLive
         }
     }
 
@@ -179,7 +194,7 @@ impl SoniqoModel {
 
     fn matches_identifier(self, value: &str) -> bool {
         value == self.as_str()
-            || value == self.repo()
+            || (self != Self::ParakeetLive && value == self.repo())
             || matches!(
                 (self, value),
                 (Self::ParakeetBatch, "aufklarer/Parakeet-TDT-v3-CoreML-INT8")

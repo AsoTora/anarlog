@@ -152,6 +152,9 @@ impl ModelService {
     }
 
     pub fn resolve(key: &str) -> Result<LocalModel> {
+        if crate::local_only::ENABLED && key == SoniqoModel::ParakeetLive.as_str() {
+            return Ok(LocalModel::Soniqo(SoniqoModel::ParakeetLive));
+        }
         Self::registry()
             .into_iter()
             .find(|m| m.cli_name() == key)

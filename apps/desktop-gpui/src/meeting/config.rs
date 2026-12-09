@@ -207,7 +207,8 @@ impl ProviderServices {
                     let model = if batch {
                         crate::local_only::BATCH_MODEL
                     } else {
-                        crate::local_only::LIVE_MODEL
+                        let languages = preferences.languages()?;
+                        anlg_transcribe_soniqo::SoniqoModel::live_for_languages(&languages).as_str()
                     };
                     let endpoint = (self.local)(LocalRequest {
                         model: model.into(),

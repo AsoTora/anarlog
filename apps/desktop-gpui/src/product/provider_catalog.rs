@@ -937,7 +937,7 @@ pub fn stt_models(provider: &str) -> &'static [&'static str] {
 pub fn stt_model_label(model: &str) -> &str {
     if crate::local_only::ENABLED {
         return match model {
-            crate::local_only::LIVE_MODEL => "Parakeet Streaming",
+            crate::local_only::LIVE_MODEL => "Parakeet Live",
             crate::local_only::BATCH_MODEL => "Parakeet Batch",
             crate::local_only::WHISPER_MODEL => "Whisper Base",
             _ => model,
