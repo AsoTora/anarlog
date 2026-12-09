@@ -30,6 +30,8 @@ codesign -dr - /Applications/Anarlog.app
 
 Check that the designated requirement uses `com.hyprnote.stable` and the same certificate leaf as the previous build. This lets macOS keep the Microphone and System Audio Recording grants when the app changes.
 
+The local certificate has no Apple Team ID. Keep `com.apple.security.cs.disable-library-validation` enabled in the local signing helper so the Hardened Runtime can load the SQLite extension inside the signed app bundle.
+
 ## License
 
 The desktop app and community source are distributed under the [MIT license](LICENSE). See [LICENSING.md](LICENSING.md) for the licensing boundary and [Fastrepl’s Anarlog repository](https://github.com/fastrepl/anarlog) for upstream development.

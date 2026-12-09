@@ -24,6 +24,10 @@ def main():
     executable = contents / "MacOS" / config["mainBinaryName"]
     executable.parent.mkdir(parents=True, exist_ok=False)
     shutil.copy(args.binary, executable)
+    frameworks = contents / "Frameworks"
+    frameworks.mkdir()
+    cloudsync = PACKAGING.parents[2] / "crates/cloudsync/vendor/cloudsync/macos/aarch64/cloudsync.dylib"
+    shutil.copy2(cloudsync, frameworks / cloudsync.name)
     resources = contents / "Resources"
     resources.mkdir()
     shutil.copy(PACKAGING / "resources/stable/AppIcon.icns", resources / "AppIcon.icns")
