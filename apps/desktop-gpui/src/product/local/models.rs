@@ -44,6 +44,7 @@ impl ModelDownloaderRuntime<LocalModel> for DownloadRuntime {
 pub struct ModelService {
     downloader: ModelDownloadManager<LocalModel>,
     runtime: Arc<DownloadRuntime>,
+    handy_whisper_directory: Option<PathBuf>,
     resources: EngineResources,
     running: tokio::sync::Mutex<[Option<RunningModel>; 2]>,
     whisper: tokio::sync::Mutex<Option<WhisperServer>>,
@@ -87,6 +88,8 @@ impl ModelService {
         Self {
             downloader: ModelDownloadManager::new(runtime.clone()),
             runtime,
+            handy_whisper_directory: dirs::data_dir()
+                .map(|path| path.join("com.pais.handy").join("models")),
             resources,
             running: tokio::sync::Mutex::new([None, None]),
             whisper: tokio::sync::Mutex::new(None),
@@ -233,6 +236,7 @@ impl ModelService {
                     Err(error) => return Err(failure(error)),
                 }
             }
+            LocalModel::Whisper(native) => self.installed_whisper_path(&native).is_some(),
             _ => self
                 .downloader
                 .is_downloaded(&model)
@@ -290,6 +294,9 @@ impl ModelService {
             .await
             .map_err(failure)?
             .map_err(failure),
+            LocalModel::Whisper(ref native) if self.installed_whisper_path(native).is_some() => {
+                Ok(())
+            }
             _ => self.downloader.download(&model).await.map_err(failure),
         }
     }
@@ -382,8 +389,10 @@ impl ModelService {
                 "Download the model in Manage local models before starting it",
             ));
         }
-        if crate::local_only::ENABLED && matches!(model, LocalModel::Whisper(_)) {
-            return self.start_whisper(&model, &cancel).await;
+        if crate::local_only::ENABLED
+            && let LocalModel::Whisper(native) = &model
+        {
+            return self.start_whisper(native, &cancel).await;
         }
         let mut running = self.running.lock().await;
         let running = &mut running[model_slot(&model)];
@@ -528,12 +537,26 @@ impl ModelService {
         stop_running(&mut self.running.lock().await[model_slot(model)]).await
     }
 
+    fn installed_whisper_path(&self, model: &WhisperModel) -> Option<PathBuf> {
+        let local = self.runtime.directory.join("stt").join(model.file_name());
+        if local.is_file() {
+            return Some(local);
+        }
+
+        let handy = self
+            .handy_whisper_directory
+            .as_ref()?
+            .join(model.file_name());
+        let metadata = handy.metadata().ok()?;
+        (metadata.is_file() && metadata.len() == model.model_size_bytes()).then_some(handy)
+    }
+
     async fn start_whisper(
         &self,
-        model: &LocalModel,
+        model: &WhisperModel,
         cancel: &CancellationToken,
     ) -> Result<String> {
-        if model.cli_name() != crate::local_only::WHISPER_MODEL {
+        if *model != WhisperModel::QuantizedBase {
             return Err(failure("Choose Whisper Base in Manage local models."));
         }
         let mut current = self.whisper.lock().await;
@@ -543,8 +566,11 @@ impl ModelService {
         if let Some(server) = current.as_ref().filter(|server| !server.task.is_finished()) {
             return Ok(server.url.clone());
         }
+        let model_path = self
+            .installed_whisper_path(model)
+            .ok_or_else(|| failure("Download Whisper Base in Manage local models."))?;
         let router = anlg_transcribe_whisper_local::TranscribeService::builder()
-            .model_path(model.install_path(&self.runtime.directory))
+            .model_path(model_path)
             .build()
             .into_router(|message| async move {
                 (axum::http::StatusCode::INTERNAL_SERVER_ERROR, message)
@@ -605,6 +631,48 @@ fn free_port() -> Result<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn reuses_complete_handy_whisper_file_in_place() {
+        let directory = tempfile::tempdir().unwrap();
+        let handy = tempfile::tempdir().unwrap();
+        let mut service = ModelService::new(
+            directory.path().to_owned(),
+            EngineResources {
+                argmax: directory.path().join("argmax"),
+                llama_server: directory.path().join("llama-server"),
+                argmax_api_key: String::new(),
+            },
+        );
+        service.handy_whisper_directory = Some(handy.path().to_owned());
+        let whisper = WhisperModel::QuantizedBase;
+        let model = LocalModel::Whisper(whisper.clone());
+
+        let partial = handy
+            .path()
+            .join(format!("{}.partial", whisper.file_name()));
+        std::fs::File::create(partial)
+            .unwrap()
+            .set_len(whisper.model_size_bytes())
+            .unwrap();
+        assert_eq!(service.installed_whisper_path(&whisper), None);
+
+        let complete = handy.path().join(whisper.file_name());
+        let file = std::fs::File::create(&complete).unwrap();
+        assert_eq!(service.installed_whisper_path(&whisper), None);
+        file.set_len(whisper.model_size_bytes()).unwrap();
+        assert_eq!(
+            service.installed_whisper_path(&whisper),
+            Some(complete.clone())
+        );
+        if model.is_available_on_current_platform() {
+            assert!(service.state(model.clone()).await.unwrap().installed);
+            service.download(model.clone()).await.unwrap();
+            service.delete(model).await.unwrap();
+            assert!(complete.is_file());
+        }
+        assert!(!directory.path().join("stt").exists());
+    }
 
     #[tokio::test]
     async fn models_whose_engine_is_not_in_the_build_are_unavailable() {
